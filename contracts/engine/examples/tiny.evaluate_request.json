@@ -1,0 +1,90 @@
+{
+  "contract_version": "0.1.0",
+  "request": {
+    "contract_version": "0.1.0",
+    "request_id": "example-tiny",
+    "constraints": {
+      "pour_capacity_g": 120000,
+      "min_fill_g": 116400,
+      "default_pours_per_day": 1
+    },
+    "parts": [
+      {
+        "part_id": "A",
+        "name": "ブラケットA",
+        "weight_g": 40000
+      },
+      {
+        "part_id": "B",
+        "name": "カバーB",
+        "weight_g": 19400
+      },
+      {
+        "part_id": "C",
+        "name": "ハウジングC",
+        "weight_g": 50000
+      }
+    ],
+    "orders": [
+      {
+        "order_id": "O1",
+        "part_id": "A",
+        "quantity": 2,
+        "due_date": "2027-01-05"
+      },
+      {
+        "order_id": "O2",
+        "part_id": "B",
+        "quantity": 2,
+        "due_date": "2027-01-04"
+      },
+      {
+        "order_id": "O3",
+        "part_id": "C",
+        "quantity": 1,
+        "due_date": "2027-01-06"
+      }
+    ],
+    "available_days": [
+      {
+        "date": "2027-01-04",
+        "pour_count": 1
+      },
+      {
+        "date": "2027-01-05",
+        "pour_count": 1
+      }
+    ],
+    "pricing": {
+      "unit_price_yen_per_kg": 400,
+      "remelt_loss_rate": null
+    },
+    "settings": {
+      "weights": {
+        "unfilled": 1000000,
+        "lateness": 1000,
+        "remainder": 1
+      },
+      "random_seed": 12345,
+      "max_iterations": 1000,
+      "time_limit_ms": 30000
+    }
+  },
+  "schedule": [
+    {
+      "date": "2027-01-05",
+      "pour_index": 1,
+      "lot_id": "L0001",
+      "items": [
+        {
+          "order_id": "O2",
+          "quantity": 2
+        },
+        {
+          "order_id": "O1",
+          "quantity": 2
+        }
+      ]
+    }
+  ]
+}

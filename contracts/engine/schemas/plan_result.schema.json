@@ -1,0 +1,251 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://process-plan.local/contracts/engine/plan_result.schema.json",
+  "title": "PlanResult (エンジン → アプリ層)",
+  "description": "`ppos-engine plan` と `ppos-engine schedule` の標準出力。決定性の比較では stats を除く。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "request_id",
+    "status",
+    "engine",
+    "schedule",
+    "unassigned",
+    "orders",
+    "evaluation",
+    "baseline",
+    "difference",
+    "stats"
+  ],
+  "properties": {
+    "contract_version": {
+      "$ref": "common.schema.json#/$defs/contract_version"
+    },
+    "request_id": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "status": {
+      "const": "ok"
+    },
+    "engine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "const": "ppos-engine"
+        },
+        "version": {
+          "description": "エンジンの版(COMPATIBILITY.md と一致)",
+          "type": "string"
+        },
+        "build": {
+          "type": "string"
+        }
+      }
+    },
+    "schedule": {
+      "description": "湯入れの枠(date, pour_index)の昇順。枠は available_days の範囲内で、同じ日の pour_index は 1..pour_count。",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date",
+          "pour_index",
+          "lot",
+          "remainder_rate",
+          "late_items",
+          "money"
+        ],
+        "properties": {
+          "date": {
+            "$ref": "common.schema.json#/$defs/date"
+          },
+          "lot": {
+            "$ref": "common.schema.json#/$defs/lot"
+          },
+          "remainder_rate": {
+            "description": "remainder_g ÷ pour_capacity_g(小数 6 桁)",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "late_items": {
+            "description": "このロットで納期を過ぎる部品(不変条件 3: 遅れを隠さない)。遅れ日数 = date − due_date(暦日)。",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "order_id",
+                "due_date",
+                "late_days"
+              ],
+              "properties": {
+                "order_id": {
+                  "$ref": "common.schema.json#/$defs/id"
+                },
+                "due_date": {
+                  "$ref": "common.schema.json#/$defs/date"
+                },
+                "late_days": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "money": {
+            "$ref": "common.schema.json#/$defs/money"
+          },
+          "pour_index": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          }
+        }
+      }
+    },
+    "unassigned": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/unassigned_item"
+      }
+    },
+    "orders": {
+      "description": "受注ごとのまとめ。入力の orders と同じ件数・同じ順。quantity = scheduled_quantity + unassigned_quantity(不変条件 2)。",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "order_id",
+          "due_date",
+          "quantity",
+          "scheduled_quantity",
+          "unassigned_quantity",
+          "completion_date",
+          "late_days"
+        ],
+        "properties": {
+          "order_id": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "due_date": {
+            "$ref": "common.schema.json#/$defs/date"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "scheduled_quantity": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "unassigned_quantity": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "completion_date": {
+            "description": "この受注の部品が入る最後の湯入れの日。1個も入らなければ null。",
+            "anyOf": [
+              {
+                "$ref": "common.schema.json#/$defs/date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "late_days": {
+            "description": "max(0, completion_date − due_date)。completion_date が null なら null。",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "evaluation": {
+      "$ref": "common.schema.json#/$defs/evaluation"
+    },
+    "baseline": {
+      "description": "比較基準(E1 の baseline を E2 が稼働可能日に先頭から順に並べたもの)の評価。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "evaluation"
+      ],
+      "properties": {
+        "evaluation": {
+          "$ref": "common.schema.json#/$defs/evaluation"
+        }
+      }
+    },
+    "difference": {
+      "description": "baseline − 計画。正の値は「防いだ」分。金額はどちらかが null なら null。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "objective_total",
+        "total_remainder_g",
+        "remelt_amount_yen",
+        "loss_amount_yen"
+      ],
+      "properties": {
+        "objective_total": {
+          "type": "integer"
+        },
+        "total_remainder_g": {
+          "type": "integer"
+        },
+        "remelt_amount_yen": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "loss_amount_yen": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      }
+    },
+    "stats": {
+      "description": "実行の情報。決定性の比較からは除く。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "elapsed_ms",
+        "iterations",
+        "stopped_by"
+      ],
+      "properties": {
+        "elapsed_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "iterations": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stopped_by": {
+          "enum": [
+            "max_iterations",
+            "converged",
+            "time_limit"
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "contract_version": "0.1.0",
+  "request_id": "example-tiny",
+  "status": "error",
+  "error": {
+    "code": "LOT_OUT_OF_RANGE",
+    "message": "lot L0001 total 99400 g is outside [116400, 120000]",
+    "details": {
+      "pointer": "/schedule/0",
+      "lot_id": "L0001",
+      "total_g": 99400
+    }
+  }
+}

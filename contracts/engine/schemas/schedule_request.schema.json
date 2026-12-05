@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://process-plan.local/contracts/engine/schedule_request.schema.json",
+  "title": "ScheduleRequest (`ppos-engine schedule` の標準入力)",
+  "description": "E2 を単体で動かすための入力。通常はアプリ層は `plan` を使い、このコマンドは E1/E2 の結合テストとデバッグに使う。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version", "request", "lots"],
+  "properties": {
+    "contract_version": { "$ref": "common.schema.json#/$defs/contract_version" },
+    "request": { "$ref": "plan_request.schema.json" },
+    "lots": { "$ref": "lots.schema.json" }
+  }
+}

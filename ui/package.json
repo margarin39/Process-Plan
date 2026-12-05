@@ -1,0 +1,14 @@
+{
+  "name": "ppos-ui",
+  "version": "0.0.1",
+  "private": true,
+  "description": "ProcessPlanningOS UI(ローカルサーバーが配る画面)",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc"
+  },
+  "devDependencies": {
+    "typescript": "5.7.2"
+  }
+}

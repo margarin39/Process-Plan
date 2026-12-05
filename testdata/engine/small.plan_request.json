@@ -1,0 +1,335 @@
+{
+ "contract_version": "0.1.0",
+ "request_id": "dummy-small",
+ "constraints": {
+  "pour_capacity_g": 120000,
+  "min_fill_g": 116400,
+  "default_pours_per_day": 1
+ },
+ "parts": [
+  {
+   "part_id": "S0001",
+   "name": "部品S0001",
+   "weight_g": 820
+  },
+  {
+   "part_id": "S0004",
+   "name": "部品S0004",
+   "weight_g": 1280
+  },
+  {
+   "part_id": "S0005",
+   "name": "部品S0005",
+   "weight_g": 3110
+  },
+  {
+   "part_id": "S0011",
+   "name": "部品S0011",
+   "weight_g": 10910
+  },
+  {
+   "part_id": "S0012",
+   "name": "部品S0012",
+   "weight_g": 2470
+  },
+  {
+   "part_id": "S0015",
+   "name": "部品S0015",
+   "weight_g": 2590
+  },
+  {
+   "part_id": "S0017",
+   "name": "部品S0017",
+   "weight_g": 1160
+  },
+  {
+   "part_id": "S0018",
+   "name": "部品S0018",
+   "weight_g": 16340
+  },
+  {
+   "part_id": "S0020",
+   "name": "部品S0020",
+   "weight_g": 560
+  },
+  {
+   "part_id": "S0029",
+   "name": "部品S0029",
+   "weight_g": 2510
+  },
+  {
+   "part_id": "S0032",
+   "name": "部品S0032",
+   "weight_g": 1170
+  },
+  {
+   "part_id": "S0036",
+   "name": "部品S0036",
+   "weight_g": 540
+  },
+  {
+   "part_id": "S0037",
+   "name": "部品S0037",
+   "weight_g": 10990
+  },
+  {
+   "part_id": "S0038",
+   "name": "部品S0038",
+   "weight_g": 3890
+  },
+  {
+   "part_id": "S0040",
+   "name": "部品S0040",
+   "weight_g": 990
+  },
+  {
+   "part_id": "S0043",
+   "name": "部品S0043",
+   "weight_g": 780
+  },
+  {
+   "part_id": "S0048",
+   "name": "部品S0048",
+   "weight_g": 2370
+  },
+  {
+   "part_id": "S0050",
+   "name": "部品S0050",
+   "weight_g": 5930
+  }
+ ],
+ "orders": [
+  {
+   "order_id": "SO0001",
+   "part_id": "S0020",
+   "quantity": 41,
+   "due_date": "2027-01-15"
+  },
+  {
+   "order_id": "SO0002",
+   "part_id": "S0032",
+   "quantity": 42,
+   "due_date": "2027-01-12"
+  },
+  {
+   "order_id": "SO0003",
+   "part_id": "S0038",
+   "quantity": 13,
+   "due_date": "2027-01-12"
+  },
+  {
+   "order_id": "SO0004",
+   "part_id": "S0048",
+   "quantity": 20,
+   "due_date": "2027-01-08"
+  },
+  {
+   "order_id": "SO0005",
+   "part_id": "S0012",
+   "quantity": 11,
+   "due_date": "2027-01-15"
+  },
+  {
+   "order_id": "SO0006",
+   "part_id": "S0050",
+   "quantity": 7,
+   "due_date": "2027-01-08"
+  },
+  {
+   "order_id": "SO0007",
+   "part_id": "S0029",
+   "quantity": 16,
+   "due_date": "2027-01-06"
+  },
+  {
+   "order_id": "SO0008",
+   "part_id": "S0011",
+   "quantity": 3,
+   "due_date": "2027-01-08"
+  },
+  {
+   "order_id": "SO0009",
+   "part_id": "S0032",
+   "quantity": 37,
+   "due_date": "2027-01-12"
+  },
+  {
+   "order_id": "SO0010",
+   "part_id": "S0020",
+   "quantity": 76,
+   "due_date": "2027-01-15"
+  },
+  {
+   "order_id": "SO0011",
+   "part_id": "S0038",
+   "quantity": 9,
+   "due_date": "2027-01-13"
+  },
+  {
+   "order_id": "SO0012",
+   "part_id": "S0011",
+   "quantity": 3,
+   "due_date": "2027-01-15"
+  },
+  {
+   "order_id": "SO0013",
+   "part_id": "S0050",
+   "quantity": 3,
+   "due_date": "2027-01-15"
+  },
+  {
+   "order_id": "SO0014",
+   "part_id": "S0036",
+   "quantity": 38,
+   "due_date": "2027-01-12"
+  },
+  {
+   "order_id": "SO0015",
+   "part_id": "S0037",
+   "quantity": 2,
+   "due_date": "2027-01-15"
+  },
+  {
+   "order_id": "SO0016",
+   "part_id": "S0043",
+   "quantity": 45,
+   "due_date": "2027-01-15"
+  },
+  {
+   "order_id": "SO0017",
+   "part_id": "S0001",
+   "quantity": 34,
+   "due_date": "2027-01-15"
+  },
+  {
+   "order_id": "SO0018",
+   "part_id": "S0048",
+   "quantity": 14,
+   "due_date": "2027-01-06"
+  },
+  {
+   "order_id": "SO0019",
+   "part_id": "S0050",
+   "quantity": 6,
+   "due_date": "2027-01-12"
+  },
+  {
+   "order_id": "SO0020",
+   "part_id": "S0004",
+   "quantity": 25,
+   "due_date": "2027-01-08"
+  },
+  {
+   "order_id": "SO0021",
+   "part_id": "S0036",
+   "quantity": 35,
+   "due_date": "2027-01-12"
+  },
+  {
+   "order_id": "SO0022",
+   "part_id": "S0032",
+   "quantity": 41,
+   "due_date": "2027-01-08"
+  },
+  {
+   "order_id": "SO0023",
+   "part_id": "S0001",
+   "quantity": 42,
+   "due_date": "2027-01-13"
+  },
+  {
+   "order_id": "SO0024",
+   "part_id": "S0040",
+   "quantity": 25,
+   "due_date": "2027-01-13"
+  },
+  {
+   "order_id": "SO0025",
+   "part_id": "S0015",
+   "quantity": 15,
+   "due_date": "2027-01-13"
+  },
+  {
+   "order_id": "SO0026",
+   "part_id": "S0012",
+   "quantity": 20,
+   "due_date": "2027-01-14"
+  },
+  {
+   "order_id": "SO0027",
+   "part_id": "S0017",
+   "quantity": 10,
+   "due_date": "2027-01-15"
+  },
+  {
+   "order_id": "SO0028",
+   "part_id": "S0005",
+   "quantity": 4,
+   "due_date": "2027-01-05"
+  },
+  {
+   "order_id": "SO0029",
+   "part_id": "S0001",
+   "quantity": 55,
+   "due_date": "2027-01-07"
+  },
+  {
+   "order_id": "SO0030",
+   "part_id": "S0018",
+   "quantity": 1,
+   "due_date": "2027-01-13"
+  }
+ ],
+ "available_days": [
+  {
+   "date": "2027-01-04",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-05",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-06",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-07",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-08",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-12",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-13",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-14",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-15",
+   "pour_count": 1
+  }
+ ],
+ "pricing": {
+  "unit_price_yen_per_kg": 400,
+  "remelt_loss_rate": 0.05
+ },
+ "settings": {
+  "weights": {
+   "unfilled": 1000000,
+   "lateness": 1000,
+   "remainder": 1
+  },
+  "random_seed": 12345,
+  "max_iterations": 200000,
+  "time_limit_ms": 30000
+ }
+}

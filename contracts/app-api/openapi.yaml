@@ -1,0 +1,969 @@
+openapi: 3.1.0
+info:
+  title: ProcessPlanningOS アプリ API
+  version: 0.1.0
+  description: |
+    アプリ層(Python ローカルサーバー)が UI に出す API の契約案。提供: アプリ層担当 / 使う側: UI 担当。
+
+    - 待ち受けは 127.0.0.1 のみ。認証なし(PC 1台・1利用者。複数利用者は v2.0)。
+    - 単位: 重量は kg(小数 3 桁まで = g 単位)、金額は円(整数)、率は 0〜1 の小数。日付は YYYY-MM-DD。
+      エンジン契約の g とは、アプリ層が変換する。
+    - 一覧は `limit`(既定 50、最大 500)と `offset` でページングし、`{items, total, limit, offset}` で返す。
+    - エラーは常に `Error` の形。`message` は画面にそのまま出せる日本語。
+    - 計算(ロット編成、割り付け、評価、金額)はエンジンが行い、UI は表示だけする。
+    - 変更のルール: 形の変更は UI 担当の確認を得てから。廃止は1版前に予告する(組織・指示系統 第4節)。
+servers:
+  - url: http://127.0.0.1:8765/api/v1
+    description: ローカルサーバー(ポートは仮。Installer の受け渡し票で確定)
+tags:
+  - name: system
+  - name: parts
+    description: F1 部品マスタ
+  - name: orders
+    description: F1 受注
+  - name: calendar
+    description: F8 カレンダー
+  - name: settings
+    description: 湯入れ条件と F9 単価・損失率
+  - name: plans
+    description: F2〜F5 計画の作成・確認・手直し・確定
+  - name: exports
+    description: F7 記録の出力
+paths:
+  /health:
+    get:
+      tags: [system]
+      operationId: getHealth
+      summary: 動作確認と版
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
+  /parts:
+    get:
+      tags: [parts]
+      operationId: listParts
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+        - name: q
+          in: query
+          description: 部品コードか名前の部分一致
+          schema: { type: string }
+        - name: include_inactive
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        "200":
+          description: 部品の一覧(code の昇順)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: "#/components/schemas/Part" } }
+    post:
+      tags: [parts]
+      operationId: createPart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PartInput" }
+      responses:
+        "201":
+          description: 作成した部品
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Part" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /parts/{part_id}:
+    parameters:
+      - $ref: "#/components/parameters/PartId"
+    get:
+      tags: [parts]
+      operationId: getPart
+      responses:
+        "200":
+          description: 部品
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Part" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [parts]
+      operationId: updatePart
+      description: 部品マスタを編集しても、過去の計画の記録(その時点の写し)は変わらない。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PartPatch" }
+      responses:
+        "200":
+          description: 更新後の部品
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Part" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    delete:
+      tags: [parts]
+      operationId: deletePart
+      description: 受注から参照されていれば削除せず無効化(is_active=false)する。
+      responses:
+        "204": { description: 削除または無効化した }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /orders:
+    get:
+      tags: [orders]
+      operationId: listOrders
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/OrderStatus" }
+        - name: due_from
+          in: query
+          schema: { type: string, format: date }
+        - name: due_to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: 受注の一覧(due_date, code の昇順)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: "#/components/schemas/Order" } }
+    post:
+      tags: [orders]
+      operationId: createOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrderInput" }
+      responses:
+        "201":
+          description: 作成した受注
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /orders/{order_id}:
+    parameters:
+      - $ref: "#/components/parameters/OrderId"
+    get:
+      tags: [orders]
+      operationId: getOrder
+      responses:
+        "200":
+          description: 受注
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [orders]
+      operationId: updateOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrderPatch" }
+      responses:
+        "200":
+          description: 更新後の受注
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    delete:
+      tags: [orders]
+      operationId: deleteOrder
+      description: 計画の記録から参照されていても削除できる(記録は写しを持つ)。
+      responses:
+        "204": { description: 削除した }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /calendar:
+    get:
+      tags: [calendar]
+      operationId: getCalendar
+      description: 期間の各日の状態。月表示なら月初〜月末を渡す。最大 400 日。
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: 日ごとの状態(日付の昇順、from〜to のすべての日)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [days]
+                properties:
+                  days: { type: array, items: { $ref: "#/components/schemas/CalendarDay" } }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /calendar/{date}:
+    parameters:
+      - name: date
+        in: path
+        required: true
+        schema: { type: string, format: date }
+    put:
+      tags: [calendar]
+      operationId: setCalendarOverride
+      description: |
+        その日を既定(平日=稼働、土日祝=休み)から変える。ブロック(is_working=false、理由: 造型・仕上げなど)、
+        土曜のブロック解除(is_working=true)、その日の湯入れ回数の変更(pour_count)。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CalendarOverrideInput" }
+      responses:
+        "200":
+          description: 更新後のその日
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CalendarDay" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    delete:
+      tags: [calendar]
+      operationId: clearCalendarOverride
+      description: 既定に戻す。
+      responses:
+        "200":
+          description: 既定に戻したその日
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CalendarDay" }
+  /holidays:
+    get:
+      tags: [calendar]
+      operationId: listHolidays
+      parameters:
+        - name: year
+          in: query
+          required: true
+          schema: { type: integer, minimum: 2026, maximum: 2100 }
+      responses:
+        "200":
+          description: その年の祝日(2027 年分までは同梱)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Holiday" } }
+  /holidays/{date}:
+    parameters:
+      - name: date
+        in: path
+        required: true
+        schema: { type: string, format: date }
+    put:
+      tags: [calendar]
+      operationId: upsertHoliday
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 1, maxLength: 100 }
+      responses:
+        "200":
+          description: 登録した祝日
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Holiday" }
+    delete:
+      tags: [calendar]
+      operationId: deleteHoliday
+      responses:
+        "204": { description: 削除した }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /settings/plant:
+    get:
+      tags: [settings]
+      operationId: getPlantSettings
+      responses:
+        "200":
+          description: 現在の湯入れ条件
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlantSettings" }
+    put:
+      tags: [settings]
+      operationId: updatePlantSettings
+      description: 湯入れ条件を変える。変更は履歴として残り、以後に作る計画から使う。不変条件 1 の値を変える操作なので、UI は確認を出す。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PlantSettingsInput" }
+      responses:
+        "200":
+          description: 更新後の湯入れ条件
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlantSettings" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /settings/pricing:
+    get:
+      tags: [settings]
+      operationId: getPricing
+      responses:
+        "200":
+          description: 現在の単価・損失率と変更履歴(新しい順、最大 50 件)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [current, history]
+                properties:
+                  current: { $ref: "#/components/schemas/Pricing" }
+                  history: { type: array, items: { $ref: "#/components/schemas/Pricing" } }
+    put:
+      tags: [settings]
+      operationId: updatePricing
+      description: 新しい値を履歴に追加する(過去の値は書き換えない)。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PricingInput" }
+      responses:
+        "200":
+          description: 追加した値
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Pricing" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /plans:
+    get:
+      tags: [plans]
+      operationId: listPlans
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: 計画作成の一覧(新しい順)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - type: object
+                    properties:
+                      items: { type: array, items: { $ref: "#/components/schemas/PlanSummary" } }
+    post:
+      tags: [plans]
+      operationId: createPlan
+      description: |
+        計画を作る(同期。v1.0 の上限の規模で 60 秒以内)。アプリ層が DB から受注・部品・カレンダー・設定を読み、
+        エンジンを呼び、入力の写しと結果を記録してから返す。記録に失敗したら 500 を返し、計画は返さない。
+        エンジンが入力エラーを返したら 422(code=ENGINE_REJECTED)。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PlanCreateInput" }
+      responses:
+        "201":
+          description: 作った計画
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Plan" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "500": { $ref: "#/components/responses/InternalError" }
+  /plans/{plan_id}:
+    parameters:
+      - $ref: "#/components/parameters/PlanId"
+    get:
+      tags: [plans]
+      operationId: getPlan
+      description: 最新の版(手直しがあれば最後の手直しの後)を返す。
+      responses:
+        "200":
+          description: 計画
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Plan" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /plans/{plan_id}/adjustments:
+    parameters:
+      - $ref: "#/components/parameters/PlanId"
+    get:
+      tags: [plans]
+      operationId: listAdjustments
+      responses:
+        "200":
+          description: 手直しの履歴(古い順)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: "#/components/schemas/Adjustment" } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [plans]
+      operationId: createAdjustment
+      description: |
+        簡易な手直し(F5)。アプリ層はエンジンの evaluate で検証・再評価し、手直しと理由を記録してから新しい版を返す。
+        1回の湯入れが下限〜上限から外れる、使えない日に動かす、などはエンジンが拒み 422(code=PLAN_INVARIANT_VIOLATION)。
+        確定済みの計画には手直しできない(409)。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdjustmentInput" }
+      responses:
+        "201":
+          description: 手直し後の計画
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Plan" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /plans/{plan_id}/confirm:
+    parameters:
+      - $ref: "#/components/parameters/PlanId"
+    post:
+      tags: [plans]
+      operationId: confirmPlan
+      description: 現在の版を採用した計画として確定し、記録する。確定は取り消せない(新しい計画を作り直す)。
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                note: { type: [string, "null"], maxLength: 2000 }
+      responses:
+        "200":
+          description: 確定した計画
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Plan" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /plans/{plan_id}/notes:
+    parameters:
+      - $ref: "#/components/parameters/PlanId"
+    post:
+      tags: [plans]
+      operationId: addPlanNote
+      description: 利用者のメモを記録に追加する(確定後も可)。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              additionalProperties: false
+              properties:
+                body: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        "201":
+          description: 追加したメモ
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PlanNote" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /exports/records.zip:
+    get:
+      tags: [exports]
+      operationId: exportRecords
+      description: |
+        期間(計画を作った日)の記録を ZIP で出力する(F7)。中身は UTF-8(BOM 付き、Excel で開ける)の CSV:
+        plan_runs.csv, plan_lots.csv, plan_items.csv, plan_adjustments.csv, plan_confirmations.csv, plan_notes.csv と、
+        列の意味と単位を書いた columns.csv。列の定義は docs/records-csv.md(アプリ層担当が作る)。
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        "200":
+          description: ZIP ファイル
+          content:
+            application/zip:
+              schema: { type: string, format: binary }
+        "422": { $ref: "#/components/responses/ValidationError" }
+components:
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 500, default: 50 }
+    Offset:
+      name: offset
+      in: query
+      schema: { type: integer, minimum: 0, default: 0 }
+    PartId:
+      name: part_id
+      in: path
+      required: true
+      schema: { type: integer }
+    OrderId:
+      name: order_id
+      in: path
+      required: true
+      schema: { type: integer }
+    PlanId:
+      name: plan_id
+      in: path
+      required: true
+      schema: { type: integer }
+  responses:
+    NotFound:
+      description: 見つからない
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: 状態が合わない(コードの重複、確定済みなど)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    ValidationError:
+      description: 入力が正しくない、またはエンジンが拒んだ
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    InternalError:
+      description: 内部エラー(記録の失敗を含む)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum:
+                - VALIDATION_ERROR
+                - NOT_FOUND
+                - CONFLICT
+                - ENGINE_REJECTED
+                - PLAN_INVARIANT_VIOLATION
+                - ENGINE_FAILED
+                - RECORDING_FAILED
+                - INTERNAL
+            message: { type: string, description: 画面にそのまま出せる日本語 }
+            fields:
+              type: array
+              description: 入力のどの項目が悪いか(VALIDATION_ERROR のとき)
+              items:
+                type: object
+                required: [field, message]
+                properties:
+                  field: { type: string, description: "例: weight_kg" }
+                  message: { type: string }
+            engine_error:
+              type: [object, "null"]
+              description: エンジンのエラー(contracts/engine/schemas/error.schema.json の error)。ENGINE_* と PLAN_INVARIANT_VIOLATION のとき。
+    Health:
+      type: object
+      required: [status, app_version, engine_version, schema_version, api_version]
+      properties:
+        status: { type: string, enum: [ok] }
+        app_version: { type: string }
+        engine_version: { type: string }
+        schema_version: { type: string }
+        api_version: { type: string, const: 0.1.0 }
+    Page:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items: { type: array }
+        total: { type: integer, minimum: 0 }
+        limit: { type: integer }
+        offset: { type: integer }
+    Kg:
+      type: number
+      description: 重量(kg、小数 3 桁まで)
+      minimum: 0
+      multipleOf: 0.001
+    Yen:
+      type: [integer, "null"]
+      description: 金額(円)。単価や損失率が未設定なら null
+    Part:
+      type: object
+      required: [id, code, name, weight_kg, is_active, note, created_at, updated_at]
+      properties:
+        id: { type: integer }
+        code: { type: string }
+        name: { type: string }
+        weight_kg: { $ref: "#/components/schemas/Kg" }
+        is_active: { type: boolean }
+        note: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    PartInput:
+      type: object
+      required: [code, name, weight_kg]
+      additionalProperties: false
+      properties:
+        code: { type: string, minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9._-]+$" }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        weight_kg:
+          allOf:
+            - $ref: "#/components/schemas/Kg"
+          description: 1個あたりのアルミ使用量。0 より大きく、湯入れ1回の上限以下(超えると 422)
+          exclusiveMinimum: 0
+        note: { type: [string, "null"], maxLength: 2000 }
+    PartPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        code: { type: string, minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9._-]+$" }
+        name: { type: string, minLength: 1, maxLength: 200 }
+        weight_kg: { $ref: "#/components/schemas/Kg" }
+        is_active: { type: boolean }
+        note: { type: [string, "null"], maxLength: 2000 }
+    OrderStatus:
+      type: string
+      enum: [open, closed]
+      description: open は計画の対象。closed は出荷済みなどで対象外
+    Order:
+      type: object
+      required: [id, code, part_id, part_code, part_name, quantity, due_date, status, note, created_at, updated_at]
+      properties:
+        id: { type: integer }
+        code: { type: string }
+        part_id: { type: integer }
+        part_code: { type: string }
+        part_name: { type: string }
+        quantity: { type: integer, minimum: 1 }
+        due_date: { type: string, format: date }
+        status: { $ref: "#/components/schemas/OrderStatus" }
+        note: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    OrderInput:
+      type: object
+      required: [code, part_id, quantity, due_date]
+      additionalProperties: false
+      properties:
+        code: { type: string, minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9._-]+$" }
+        part_id: { type: integer }
+        quantity: { type: integer, minimum: 1 }
+        due_date: { type: string, format: date }
+        note: { type: [string, "null"], maxLength: 2000 }
+    OrderPatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        part_id: { type: integer }
+        quantity: { type: integer, minimum: 1 }
+        due_date: { type: string, format: date }
+        status: { $ref: "#/components/schemas/OrderStatus" }
+        note: { type: [string, "null"], maxLength: 2000 }
+    CalendarDay:
+      type: object
+      required: [date, weekday, holiday_name, default_working, override, is_available, pour_count, pours]
+      properties:
+        date: { type: string, format: date }
+        weekday: { type: integer, minimum: 1, maximum: 7, description: "ISO 曜日(1=月 … 7=日)" }
+        holiday_name: { type: [string, "null"] }
+        default_working: { type: boolean, description: 平日かつ祝日でなければ true }
+        override:
+          oneOf:
+            - type: "null"
+            - $ref: "#/components/schemas/CalendarOverrideInput"
+        is_available: { type: boolean, description: 湯入れに使えるか(既定と override から決まる) }
+        pour_count: { type: integer, minimum: 0, description: その日の湯入れ回数(使えない日は 0) }
+        pours:
+          type: array
+          description: 確定した計画のこの日の湯入れ(表示用)
+          items:
+            type: object
+            required: [plan_id, pour_index, lot_no, total_kg, has_late]
+            properties:
+              plan_id: { type: integer }
+              pour_index: { type: integer, minimum: 1 }
+              lot_no: { type: string }
+              total_kg: { $ref: "#/components/schemas/Kg" }
+              has_late: { type: boolean, description: 納期を過ぎる部品を含むか }
+    CalendarOverrideInput:
+      type: object
+      required: [is_working]
+      additionalProperties: false
+      properties:
+        is_working: { type: boolean }
+        pour_count: { type: [integer, "null"], minimum: 1, maximum: 10, description: null なら既定の回数 }
+        reason: { type: [string, "null"], maxLength: 200, description: "例: 造型、仕上げ、繁忙期のため土曜稼働" }
+    Holiday:
+      type: object
+      required: [date, name, is_builtin]
+      properties:
+        date: { type: string, format: date }
+        name: { type: string }
+        is_builtin: { type: boolean, description: 同梱データ由来か }
+    PlantSettings:
+      type: object
+      required: [pour_capacity_kg, remainder_tolerance_rate, min_fill_kg, default_pours_per_day, updated_at]
+      properties:
+        pour_capacity_kg: { $ref: "#/components/schemas/Kg" }
+        remainder_tolerance_rate: { type: number, minimum: 0, maximum: 0.5, description: 余りの許容率(既定 0.03) }
+        min_fill_kg: { $ref: "#/components/schemas/Kg" }
+        default_pours_per_day: { type: integer, minimum: 1, maximum: 10 }
+        updated_at: { type: string, format: date-time }
+    PlantSettingsInput:
+      type: object
+      required: [pour_capacity_kg, remainder_tolerance_rate, default_pours_per_day]
+      additionalProperties: false
+      properties:
+        pour_capacity_kg: { $ref: "#/components/schemas/Kg" }
+        remainder_tolerance_rate: { type: number, minimum: 0, maximum: 0.5 }
+        default_pours_per_day: { type: integer, minimum: 1, maximum: 10 }
+        note: { type: [string, "null"], maxLength: 2000 }
+    Pricing:
+      type: object
+      required: [unit_price_yen_per_kg, remelt_loss_rate, note, created_at]
+      properties:
+        unit_price_yen_per_kg: { type: [number, "null"], minimum: 0 }
+        remelt_loss_rate: { type: [number, "null"], minimum: 0, maximum: 1 }
+        note: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+    PricingInput:
+      type: object
+      required: [unit_price_yen_per_kg, remelt_loss_rate]
+      additionalProperties: false
+      properties:
+        unit_price_yen_per_kg: { type: [number, "null"], minimum: 0 }
+        remelt_loss_rate: { type: [number, "null"], minimum: 0, maximum: 1 }
+        note: { type: [string, "null"], maxLength: 2000 }
+    PlanCreateInput:
+      type: object
+      required: [period_from, period_to]
+      additionalProperties: false
+      properties:
+        period_from: { type: string, format: date, description: 湯入れを置き始める日 }
+        period_to: { type: string, format: date, description: 湯入れを置く最後の日(最長 3 か月を目安) }
+        order_ids:
+          type: [array, "null"]
+          items: { type: integer }
+          description: null なら status=open の受注すべて
+        note: { type: [string, "null"], maxLength: 2000 }
+    PlanSummary:
+      type: object
+      required: [id, created_at, period_from, period_to, state, pour_count, unassigned_kg, late_order_count, remainder_rate, adjustment_count]
+      properties:
+        id: { type: integer }
+        created_at: { type: string, format: date-time }
+        period_from: { type: string, format: date }
+        period_to: { type: string, format: date }
+        state: { type: string, enum: [draft, confirmed] }
+        pour_count: { type: integer }
+        unassigned_kg: { $ref: "#/components/schemas/Kg" }
+        late_order_count: { type: integer }
+        remainder_rate: { type: [number, "null"] }
+        adjustment_count: { type: integer }
+    Plan:
+      type: object
+      required: [id, created_at, period_from, period_to, state, version, engine_version, settings, pours, unassigned, orders, evaluation, baseline_evaluation, difference]
+      properties:
+        id: { type: integer }
+        created_at: { type: string, format: date-time }
+        period_from: { type: string, format: date }
+        period_to: { type: string, format: date }
+        state: { type: string, enum: [draft, confirmed] }
+        version: { type: integer, minimum: 0, description: 0 はエンジンの出力そのまま。手直しごとに 1 増える }
+        engine_version: { type: string }
+        settings:
+          type: object
+          description: この計画を作ったときの湯入れ条件・単価・損失率(写し)
+          required: [pour_capacity_kg, min_fill_kg, unit_price_yen_per_kg, remelt_loss_rate]
+          properties:
+            pour_capacity_kg: { $ref: "#/components/schemas/Kg" }
+            min_fill_kg: { $ref: "#/components/schemas/Kg" }
+            unit_price_yen_per_kg: { type: [number, "null"] }
+            remelt_loss_rate: { type: [number, "null"] }
+        pours:
+          type: array
+          description: 湯入れ(date, pour_index の昇順)
+          items: { $ref: "#/components/schemas/Pour" }
+        unassigned:
+          type: array
+          description: 計画に入らなかった部品(未充足・枠不足)。画面で明示する
+          items:
+            type: object
+            required: [order_id, order_code, part_code, part_name, quantity, weight_kg, reason]
+            properties:
+              order_id: { type: integer }
+              order_code: { type: string }
+              part_code: { type: string }
+              part_name: { type: string }
+              quantity: { type: integer }
+              weight_kg: { $ref: "#/components/schemas/Kg" }
+              reason: { type: string, enum: [CANNOT_FILL, NO_AVAILABLE_DAY] }
+        orders:
+          type: array
+          description: 受注ごとのまとめ(遅れの一覧に使う)
+          items:
+            type: object
+            required: [order_id, order_code, due_date, quantity, scheduled_quantity, unassigned_quantity, completion_date, late_days]
+            properties:
+              order_id: { type: integer }
+              order_code: { type: string }
+              due_date: { type: string, format: date }
+              quantity: { type: integer }
+              scheduled_quantity: { type: integer }
+              unassigned_quantity: { type: integer }
+              completion_date: { type: [string, "null"], format: date }
+              late_days: { type: [integer, "null"] }
+        evaluation: { $ref: "#/components/schemas/Evaluation" }
+        baseline_evaluation: { $ref: "#/components/schemas/Evaluation" }
+        difference:
+          type: object
+          description: 比較基準 − 計画。正の値は「防いだ」分
+          required: [objective_total, remainder_kg, remelt_amount_yen, loss_amount_yen]
+          properties:
+            objective_total: { type: integer }
+            remainder_kg: { type: number }
+            remelt_amount_yen: { $ref: "#/components/schemas/Yen" }
+            loss_amount_yen: { $ref: "#/components/schemas/Yen" }
+        confirmed_at: { type: [string, "null"], format: date-time }
+    Pour:
+      type: object
+      required: [date, pour_index, lot_no, total_kg, remainder_kg, remainder_rate, items, money]
+      properties:
+        date: { type: string, format: date }
+        pour_index: { type: integer, minimum: 1 }
+        lot_no: { type: string }
+        total_kg: { $ref: "#/components/schemas/Kg" }
+        remainder_kg: { $ref: "#/components/schemas/Kg" }
+        remainder_rate: { type: number }
+        items:
+          type: array
+          items:
+            type: object
+            required: [order_id, order_code, part_code, part_name, quantity, weight_kg, due_date, late_days]
+            properties:
+              order_id: { type: integer }
+              order_code: { type: string }
+              part_code: { type: string }
+              part_name: { type: string }
+              quantity: { type: integer }
+              weight_kg: { $ref: "#/components/schemas/Kg" }
+              due_date: { type: string, format: date }
+              late_days: { type: integer, minimum: 0, description: 0 なら納期内 }
+        money:
+          type: object
+          required: [remelt_amount_yen, loss_amount_yen]
+          properties:
+            remelt_amount_yen: { $ref: "#/components/schemas/Yen" }
+            loss_amount_yen: { $ref: "#/components/schemas/Yen" }
+    Evaluation:
+      type: object
+      required: [pour_count, total_metal_kg, total_remainder_kg, remainder_rate, unassigned_kg, late_order_count, total_late_days, max_late_days, objective, remelt_amount_yen, loss_amount_yen]
+      properties:
+        pour_count: { type: integer }
+        total_metal_kg: { $ref: "#/components/schemas/Kg" }
+        total_remainder_kg: { $ref: "#/components/schemas/Kg" }
+        remainder_rate: { type: [number, "null"] }
+        unassigned_kg: { $ref: "#/components/schemas/Kg" }
+        late_order_count: { type: integer }
+        total_late_days: { type: integer }
+        max_late_days: { type: integer }
+        objective:
+          type: object
+          required: [unfilled, lateness, remainder, total]
+          properties:
+            unfilled: { type: integer }
+            lateness: { type: integer }
+            remainder: { type: integer }
+            total: { type: integer }
+        remelt_amount_yen: { $ref: "#/components/schemas/Yen" }
+        loss_amount_yen: { $ref: "#/components/schemas/Yen" }
+    AdjustmentInput:
+      type: object
+      required: [kind, reason]
+      additionalProperties: false
+      properties:
+        kind: { type: string, enum: [move_item, move_pour] }
+        base_version: { type: integer, minimum: 0, description: 手直しの元にした版。現在の版と違えば 409 }
+        move_item:
+          type: object
+          description: "kind=move_item: 部品をあるロットから別のロットへ移す"
+          required: [order_id, quantity, from_lot_no, to_lot_no]
+          properties:
+            order_id: { type: integer }
+            quantity: { type: integer, minimum: 1 }
+            from_lot_no: { type: string }
+            to_lot_no: { type: string }
+        move_pour:
+          type: object
+          description: "kind=move_pour: 湯入れ(ロット)を別の日・回へ動かす"
+          required: [lot_no, to_date, to_pour_index]
+          properties:
+            lot_no: { type: string }
+            to_date: { type: string, format: date }
+            to_pour_index: { type: integer, minimum: 1 }
+        reason: { type: [string, "null"], maxLength: 2000, description: 空欄でも受け付けるが、UI は入力を促す }
+    Adjustment:
+      type: object
+      required: [id, plan_id, version, kind, detail, reason, created_at]
+      properties:
+        id: { type: integer }
+        plan_id: { type: integer }
+        version: { type: integer, minimum: 1, description: この手直しでできた版 }
+        kind: { type: string, enum: [move_item, move_pour] }
+        detail: { type: object }
+        reason: { type: [string, "null"] }
+        created_at: { type: string, format: date-time }
+    PlanNote:
+      type: object
+      required: [id, plan_id, body, created_at]
+      properties:
+        id: { type: integer }
+        plan_id: { type: integer }
+        body: { type: string }
+        created_at: { type: string, format: date-time }
