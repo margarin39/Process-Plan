@@ -6,7 +6,7 @@
 
 namespace ppos {
 
-inline constexpr const char* kContractVersion = "0.2.0";
+inline constexpr const char* kContractVersion = "0.3.0";
 
 // 終了コード(contracts/engine/README.md)
 enum class ExitCode : int {
