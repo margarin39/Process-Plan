@@ -224,8 +224,8 @@ std::vector<Lot> build_baseline_lots(const PlanRequest& req, std::vector<std::in
 
 LotSet build_lot_set(const PlanRequest& req) {
     LotSet set;
-    std::vector<std::int64_t> qty(req.orders.size());
-    for (std::size_t i = 0; i < req.orders.size(); ++i) qty[i] = req.orders[i].quantity;
+    // 固定の湯入れ(fixed_pours)に入っている分は詰めない
+    const std::vector<std::int64_t> qty = unfixed_quantities(req);
 
     set.unassigned = qty;
     set.lots = build_lots(req, set.unassigned);

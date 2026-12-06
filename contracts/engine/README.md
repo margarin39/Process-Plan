@@ -1,4 +1,4 @@
-# エンジン API 契約 v0.2.0(案)
+# エンジン API 契約 v0.3.0(案)
 
 提供: エンジン開発担当(E1 ロット編成、E2 工程スケジューリング) / 使う側: アプリ層担当
 
@@ -20,11 +20,12 @@ JSON を標準入力で受け取り、標準出力に JSON を1つだけ書く�
 | 終了コード | 意味 | 例 |
 |---|---|---|
 | 0 | 成功 | |
-| 2 | 入力の誤り | INVALID_JSON, SCHEMA_VIOLATION, CONTRACT_VERSION_MISMATCH, DUPLICATE_ID, UNKNOWN_PART, UNKNOWN_ORDER, PART_TOO_HEAVY, UNKNOWN_COMMAND |
+| 2 | 入力の誤り | INVALID_JSON, SCHEMA_VIOLATION, CONTRACT_VERSION_MISMATCH, DUPLICATE_ID, UNKNOWN_PART, UNKNOWN_ORDER, PART_TOO_HEAVY, INVALID_FIXED_POUR, UNKNOWN_COMMAND |
 | 3 | 内部エラー | INTERNAL, NOT_IMPLEMENTED |
 
 例: [examples/](examples/)。`tiny.*` では部品 C(50kg)は組み合わせが作れず「未充足」になる。
 `tiny_out_of_range.*` は、手直しで湯入れが下限を割った計画を evaluate した例(violations が2件)。
+`tiny_replan.*` は、1/4 の湯入れを固定したまま急な注文 O4 を足して組み直した例。
 
 ## 単位と表現
 
@@ -54,6 +55,23 @@ JSON を標準入力で受け取り、標準出力に JSON を1つだけ書く�
 手直し(`evaluate`)では範囲外のロットも受け取り、`violations` に `LOT_OUT_OF_RANGE` として出す。violations が残った計画はアプリ層が確定させない。
 **不変条件 2**: 受注ごとに `quantity = scheduled_quantity + unassigned_quantity`。
 **不変条件 3**: 納期を過ぎる部品は `schedule[].late_items` と `orders[].late_days` に必ず出す。
+
+## 再計算(急な注文、v0.3.0)
+
+急な注文が入ったら、アプリ層はその注文を足して `plan` をもう一度呼ぶ。そのとき、動かしたくない湯入れを
+`PlanRequest.fixed_pours` で渡す(省略可、既定は空)。
+
+- **何を固定するか**(オーナー確定 2026-12-06): 確定済みの計画のうち、今日から固定期間(設定値、既定 2 稼働日)にある湯入れと、
+  利用者がカレンダーで鍵をかけた湯入れ。どれを渡すかはアプリ層が決め、エンジンは渡されたものをそのまま守る。
+- エンジンは固定の湯入れを同じ枠・同じ中身で計画に入れ(`schedule[].fixed = true`)、その枠には他のロットを置かない。
+  残りの数量(`quantity` − 固定分)だけを組み合わせ、空いている枠に割り付けて改善する。評価・遅れ・比較基準は固定分も含めて計算する
+  (比較基準も固定の湯入れはそのまま使う)。
+- `orders[].quantity` は、まだ湯入れしていない数量にする(済んだ湯入れの分はアプリ層が引き、その湯入れは渡さない)。
+- 固定の湯入れは、使える枠の中で、合計が `min_fill_g`〜`pour_capacity_g`、同じ枠に2つ置かない、受注の数量を超えない。
+  守っていなければ入力の誤り `INVALID_FIXED_POUR`(終了コード 2)。
+- `evaluate` では、手直しで固定の湯入れを動かしたり中身を変えたりすると `FIXED_POUR_CHANGED` の violation になる。
+- `lots` / `schedule` の LotSet では、固定分は lots にも unassigned にも入れない(lots + unassigned + 固定分 = quantity)。
+- lot_id は固定分も含めて枠の順に振り直す。前の計画の湯入れとは (date, pour_index) で対応づける。
 
 ## 目的関数
 
@@ -101,6 +119,10 @@ v1.0 の上限(受注 500 行、3 か月、部品 1 ロット 1,000 個まで)�
 4. (解決 2026-12-06)遅れ日数は稼働日で数える。PlanRequest に `working_days` を追加した。
 
 ## 変更履歴
+
+- 0.3.0(2026-12-06): 急な注文の再計算(オーナー確定 2026-12-06)。PlanRequest に `fixed_pours`(省略可)を追加、
+  PlanResult の `schedule[].fixed` を追加、エラー `INVALID_FIXED_POUR`、violation `FIXED_POUR_CHANGED` を追加。
+  `fixed_pours` を使わなければ、結果は 0.2.0 と同じ(`fixed` が常に false になるだけ)。
 
 - 0.2.0(2026-12-06): 決定性を「毎回同じ」に(`settings.time_limit_ms` を廃止、`stats.stopped_by` から `time_limit` を外し `not_optimized` を追加)。
   遅れ日数を稼働日で数える(PlanRequest に `working_days` を追加)。

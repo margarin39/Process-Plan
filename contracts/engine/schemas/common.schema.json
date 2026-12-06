@@ -6,7 +6,7 @@
   "$defs": {
     "contract_version": {
       "description": "エンジン API 契約の版。後方互換のない変更でメジャーを上げる(1.0.0 未満の間はマイナー)。",
-      "const": "0.2.0"
+      "const": "0.3.0"
     },
     "id": {
       "type": "string",
@@ -301,7 +301,8 @@
             "POUR_SLOT_FULL",
             "DUPLICATE_SLOT",
             "QUANTITY_MISMATCH",
-            "UNKNOWN_ORDER"
+            "UNKNOWN_ORDER",
+            "FIXED_POUR_CHANGED"
           ]
         },
         "message": {
@@ -323,6 +324,47 @@
         },
         "total_g": {
           "$ref": "#/$defs/grams"
+        }
+      }
+    },
+    "fixed_pour": {
+      "description": "再計算で動かさない湯入れ(v0.3.0)。確定済みの計画のうち、直近の固定期間(既定 2 稼働日)にある湯入れと、利用者がカレンダーで鍵をかけた湯入れを、アプリ層が渡す(オーナー確定 2026-12-06)。枠は available_days の中、合計は min_fill_g〜pour_capacity_g。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "date",
+        "pour_index",
+        "items"
+      ],
+      "properties": {
+        "date": {
+          "$ref": "#/$defs/date"
+        },
+        "pour_index": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "order_id",
+              "quantity"
+            ],
+            "properties": {
+              "order_id": {
+                "$ref": "#/$defs/id"
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
         }
       }
     }

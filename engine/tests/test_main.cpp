@@ -269,6 +269,128 @@ void unit_evaluate_violations() {
     }
 }
 
+// 再計算(v0.3.0 fixed_pours): 契約の例と同じ結果
+void unit_example_replan() {
+    auto r = run("plan", read_file("contracts/engine/examples/tiny_replan.plan_request.json"));
+    EXPECT(r.exit_code == 0, r.output);
+    const Value expected = ppos::json::parse(read_file("contracts/engine/examples/tiny_replan.plan_result.json"));
+    EXPECT(without(ppos::json::parse(r.output), {"engine", "stats"}) == without(expected, {"engine", "stats"}), r.output);
+}
+
+// 再計算: 大きい工場の計画の最初の 3 回を固定し、急な注文を足して組み直す
+void unit_replan_large() {
+    const std::string text = read_file("testdata/engine/large.plan_request.json");
+    Value req = ppos::json::parse(text);
+    const Value first = ppos::json::parse(run("plan", text).output);
+    ppos::json::Array fixed;
+    std::vector<std::string> fixed_dump;
+    for (std::size_t i = 0; i < 3; ++i) {
+        const Value& s = at(first, "schedule").as_array()[i];
+        Value f;
+        f.set("date", at(s, "date"));
+        f.set("pour_index", at(s, "pour_index"));
+        ppos::json::Array items;
+        for (const auto& it : at(at(s, "lot"), "items").as_array()) {
+            Value x;
+            x.set("order_id", at(it, "order_id"));
+            x.set("quantity", at(it, "quantity"));
+            items.push_back(x);
+        }
+        f.set("items", items);
+        fixed.push_back(f);
+        fixed_dump.push_back(ppos::json::dump(at(at(s, "lot"), "items")));
+    }
+    req.set("fixed_pours", fixed);
+    // 急な注文: 最初の受注の部品を 40 個、納期は計画の 2 日目
+    const Value& o0 = at(req, "orders").as_array()[0];
+    Value rush;
+    rush.set("order_id", "RUSH-1");
+    rush.set("part_id", at(o0, "part_id"));
+    rush.set("quantity", 40);
+    rush.set("due_date", at(at(req, "available_days").as_array()[1], "date"));
+    for (auto& kv : req.as_object())
+        if (kv.first == "orders") kv.second.as_array().push_back(rush);
+    const std::string req_text = ppos::json::dump(req);
+    auto r1 = run("plan", req_text);
+    auto r2 = run("plan", req_text);
+    EXPECT(r1.exit_code == 0, r1.output.substr(0, 400));
+    EXPECT(strip_elapsed(r1.output) == strip_elapsed(r2.output), "replan must be deterministic");
+    const Value out = ppos::json::parse(r1.output);
+    std::size_t fixed_seen = 0, rush_qty = 0;
+    for (const auto& s : at(out, "schedule").as_array()) {
+        if (at(s, "fixed").as_bool()) {
+            EXPECT(fixed_seen < 3 && at(s, "date") == at(fixed[fixed_seen], "date") &&
+                       ppos::json::dump(at(at(s, "lot"), "items")) == fixed_dump[fixed_seen],
+                   "fixed pour must stay as given");
+            ++fixed_seen;
+        }
+        for (const auto& it : at(at(s, "lot"), "items").as_array())
+            if (at(it, "order_id").as_string() == "RUSH-1") rush_qty += static_cast<std::size_t>(at(it, "quantity").as_int());
+    }
+    EXPECT(fixed_seen == 3, fixed_seen);
+    EXPECT(rush_qty == 40, "rush order should be scheduled, got " << rush_qty);
+    const std::int64_t total = at(at(at(out, "evaluation"), "objective"), "total").as_int();
+    const std::int64_t base = at(at(at(at(out, "baseline"), "evaluation"), "objective"), "total").as_int();
+    EXPECT(total <= base, total << " > " << base);
+
+    // lots → schedule でも同じ
+    auto lots = run("lots", req_text);
+    Value sreq;
+    sreq.set("contract_version", "0.3.0");
+    sreq.set("request", req);
+    sreq.set("lots", ppos::json::parse(lots.output));
+    EXPECT(strip_elapsed(run("schedule", ppos::json::dump(sreq)).output) == strip_elapsed(r1.output), "schedule != plan");
+
+    // 固定の湯入れを動かした手直しは FIXED_POUR_CHANGED
+    Value ereq;
+    ereq.set("contract_version", "0.3.0");
+    ereq.set("request", req);
+    ppos::json::Array esched;
+    for (const auto& s : at(out, "schedule").as_array()) {
+        Value e;
+        e.set("date", at(s, "date"));
+        e.set("pour_index", at(s, "pour_index"));
+        e.set("lot_id", at(at(s, "lot"), "lot_id"));
+        ppos::json::Array items;
+        for (const auto& it : at(at(s, "lot"), "items").as_array()) {
+            Value i;
+            i.set("order_id", at(it, "order_id"));
+            i.set("quantity", at(it, "quantity"));
+            items.push_back(i);
+        }
+        e.set("items", items);
+        esched.push_back(e);
+    }
+    Value same = ereq;
+    same.set("schedule", esched);
+    const Value ok = ppos::json::parse(run("evaluate", ppos::json::dump(same)).output);
+    EXPECT(at(ok, "violations").as_array().empty(), ppos::json::dump(at(ok, "violations")));
+    EXPECT(at(ok, "evaluation") == at(out, "evaluation"), "evaluate reproduces replan evaluation");
+    // 1 回目と 4 回目の湯入れの日を入れ替える
+    Value d0 = at(esched[0], "date"), d3 = at(esched[3], "date");
+    for (auto& kv : esched[0].as_object())
+        if (kv.first == "date") kv.second = d3;
+    for (auto& kv : esched[3].as_object())
+        if (kv.first == "date") kv.second = d0;
+    Value moved = ereq;
+    moved.set("schedule", esched);
+    const Value bad = ppos::json::parse(run("evaluate", ppos::json::dump(moved)).output);
+    std::size_t changed = 0;
+    for (const auto& v : at(bad, "violations").as_array())
+        if (at(v, "code").as_string() == "FIXED_POUR_CHANGED") ++changed;
+    EXPECT(changed == 1, ppos::json::dump(at(bad, "violations")));
+
+    // 範囲外の固定、使えない枠の固定は入力の誤り
+    Value wrong = req;
+    for (auto& kv : wrong.as_object())
+        if (kv.first == "fixed_pours")
+            for (auto& f : kv.second.as_array()[0].as_object())
+                if (f.first == "date") f.second = Value("2026-01-01");
+    auto e = run("plan", ppos::json::dump(wrong));
+    EXPECT(e.exit_code == 2, e.exit_code);
+    EXPECT(at(at(ppos::json::parse(e.output), "error"), "code").as_string() == "INVALID_FIXED_POUR", e.output);
+}
+
 // ---- ダミーデータ ----
 
 void dataset(const std::string& name, std::int64_t max_iterations = -1) {
@@ -370,7 +492,7 @@ void dataset(const std::string& name, std::int64_t max_iterations = -1) {
     auto lots = run("lots", req_text);
     EXPECT(lots.exit_code == 0, lots.output);
     Value sreq;
-    sreq.set("contract_version", "0.2.0");
+    sreq.set("contract_version", "0.3.0");
     sreq.set("request", req);
     sreq.set("lots", ppos::json::parse(lots.output));
     auto sched = run("schedule", ppos::json::dump(sreq));
@@ -379,7 +501,7 @@ void dataset(const std::string& name, std::int64_t max_iterations = -1) {
 
     // 計画をそのまま evaluate すると同じ評価で violations 0 件
     Value ereq;
-    ereq.set("contract_version", "0.2.0");
+    ereq.set("contract_version", "0.3.0");
     ereq.set("request", req);
     ppos::json::Array esched;
     for (const auto& s : at(out, "schedule").as_array()) {
@@ -423,6 +545,8 @@ int main(int argc, char** argv) {
         {"example_tiny", unit_example_tiny},
         {"example_out_of_range", unit_example_out_of_range},
         {"evaluate_violations", unit_evaluate_violations},
+        {"example_replan", unit_example_replan},
+        {"replan_large", unit_replan_large},
     };
     try {
         if (kind == "unit") {

@@ -58,6 +58,7 @@
         "required": [
           "date",
           "pour_index",
+          "fixed",
           "lot",
           "remainder_rate",
           "late_items",
@@ -66,6 +67,10 @@
         "properties": {
           "date": {
             "$ref": "common.schema.json#/$defs/date"
+          },
+          "fixed": {
+            "description": "fixed_pours から来た湯入れ(動かしていない)なら true。evaluate では、固定の湯入れが同じ枠に同じ中身で残っていれば true。",
+            "type": "boolean"
           },
           "lot": {
             "$ref": "common.schema.json#/$defs/lot"

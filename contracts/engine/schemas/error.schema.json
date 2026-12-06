@@ -46,6 +46,7 @@
             "UNKNOWN_PART",
             "UNKNOWN_ORDER",
             "PART_TOO_HEAVY",
+            "INVALID_FIXED_POUR",
             "UNKNOWN_COMMAND",
             "NOT_IMPLEMENTED",
             "INTERNAL"

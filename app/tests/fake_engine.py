@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""テスト用の代わりのエンジン(ppos-engine と同じ入出力。contracts/engine/README.md v0.2.0)。
+"""テスト用の代わりのエンジン(ppos-engine と同じ入出力。contracts/engine/README.md v0.3.0)。
 
 本物のエンジン(engine/、E1・E2 が実装中)ができるまで、アプリ層の統合テストに使う。計画の質は問わない:
 納期順に先頭から 上限まで詰め、下限に届けば1回の湯入れにし、空いた枠に先頭から並べるだけ(= 比較基準と同じ)。
@@ -11,7 +11,7 @@ import json
 import sys
 from decimal import ROUND_HALF_UP, Decimal
 
-CONTRACT = "0.2.0"
+CONTRACT = "0.3.0"
 VERSION = "0.0.0-fake"
 
 
@@ -85,7 +85,7 @@ def evaluate_schedule(req, parts, slots, weights):
         if not items:
             continue
         rem = max(cap - total, 0)
-        schedule.append({"date": s["date"], "pour_index": s["pour_index"],
+        schedule.append({"date": s["date"], "pour_index": s["pour_index"], "fixed": False,
                          "lot": {"lot_id": s["lot_id"], "items": items, "total_g": total, "remainder_g": rem,
                                  "earliest_due_date": min(orders[i["order_id"]]["due_date"] for i in items)},
                          "remainder_rate": rate6(rem, cap), "late_items": late,
