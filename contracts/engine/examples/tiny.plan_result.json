@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.1.0",
+  "contract_version": "0.2.0",
   "request_id": "example-tiny",
   "status": "ok",
   "engine": {
@@ -129,5 +129,6 @@
     "elapsed_ms": 3,
     "iterations": 0,
     "stopped_by": "converged"
-  }
+  },
+  "violations": []
 }

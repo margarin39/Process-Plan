@@ -14,7 +14,7 @@
 
 | 項目 | engine | app | ui | db |
 |---|---|---|---|---|
-| 成果物名と版(タグ) | ppos-engine 0.0.1 | ppos-app 0.0.1 | ppos-ui 0.0.1 | schema 0002 |
+| 成果物名と版(タグ) | ppos-engine 0.0.1 | ppos-app 0.0.1 | ppos-ui 0.0.1 | schema 0003 |
 | ビルドのコマンドと出力先 | `cmake -S engine -B engine/build && cmake --build engine/build --config Release` → `engine/build/(Release/)ppos-engine(.exe)` | 未定 | `cd ui && npm ci && npm run build` → `ui/dist/` | `db/migrations/*.up.sql` を番号順 |
 | 実行時の依存 | なし(静的リンク) | Python 3.12 以上(同梱方法は未定) | ブラウザ(Edge) | PostgreSQL(版は未定) |
 | 設定項目と既定値 | なし(すべて標準入力の JSON) | ポート 8765(仮)、DB 接続先 | なし | アプリ用ユーザーとマイグレーション用ユーザーを分ける |

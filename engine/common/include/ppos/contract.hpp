@@ -6,12 +6,12 @@
 
 namespace ppos {
 
-inline constexpr const char* kContractVersion = "0.1.0";
+inline constexpr const char* kContractVersion = "0.2.0";
 
 // 終了コード(contracts/engine/README.md)
 enum class ExitCode : int {
     Ok = 0,
-    InputError = 2,     // INVALID_JSON, SCHEMA_VIOLATION, LOT_OUT_OF_RANGE など
+    InputError = 2,     // INVALID_JSON, SCHEMA_VIOLATION, UNKNOWN_PART など
     InternalError = 3,  // INTERNAL, NOT_IMPLEMENTED
 };
 

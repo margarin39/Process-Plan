@@ -1,14 +1,12 @@
 {
-  "contract_version": "0.1.0",
+  "contract_version": "0.2.0",
   "request_id": "example-tiny",
   "status": "error",
   "error": {
-    "code": "LOT_OUT_OF_RANGE",
-    "message": "lot L0001 total 99400 g is outside [116400, 120000]",
+    "code": "UNKNOWN_PART",
+    "message": "order O9 refers to unknown part Z",
     "details": {
-      "pointer": "/schedule/0",
-      "lot_id": "L0001",
-      "total_g": 99400
+      "pointer": "/orders/3/part_id"
     }
   }
 }

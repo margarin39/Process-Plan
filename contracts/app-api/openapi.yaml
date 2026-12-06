@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ProcessPlanningOS アプリ API
-  version: 0.1.0
+  version: 0.2.0
   description: |
     アプリ層(Python ローカルサーバー)が UI に出す API の契約案。提供: アプリ層担当 / 使う側: UI 担当。
 
@@ -11,6 +11,10 @@ info:
     - 一覧は `limit`(既定 50、最大 500)と `offset` でページングし、`{items, total, limit, offset}` で返す。
     - エラーは常に `Error` の形。`message` は画面にそのまま出せる日本語。
     - 計算(ロット編成、割り付け、評価、金額)はエンジンが行い、UI は表示だけする。
+    - 計画の手直しは、Outlook の予定表のようなカレンダー上で湯入れや部品をドラッグして行う(オーナー決定 2026-12-06)。
+      ドラッグ中は `POST /plans/{plan_id}/adjustments/preview` で結果を確かめ、離したら `POST /plans/{plan_id}/adjustments` で記録する。
+      1回の湯入れが下限〜上限を外れる手直しも記録でき、`violations` に出る。violations が残っている計画は確定できない。
+    - 同じ入力からは毎回同じ計画が出る(エンジンは時間ではなく反復回数で打ち切る)。
     - 変更のルール: 形の変更は UI 担当の確認を得てから。廃止は1版前に予告する(組織・指示系統 第4節)。
 servers:
   - url: http://127.0.0.1:8765/api/v1
@@ -213,6 +217,11 @@ paths:
           in: query
           required: true
           schema: { type: string, format: date }
+        - name: plan_id
+          in: query
+          required: false
+          description: 指定すると、その計画(下書きを含む、最新の版)の湯入れを pours に入れる。省略すると確定した計画の湯入れだけ
+          schema: { type: integer }
       responses:
         "200":
           description: 日ごとの状態(日付の昇順、from〜to のすべての日)
@@ -438,9 +447,9 @@ paths:
       tags: [plans]
       operationId: createAdjustment
       description: |
-        簡易な手直し(F5)。アプリ層はエンジンの evaluate で検証・再評価し、手直しと理由を記録してから新しい版を返す。
-        1回の湯入れが下限〜上限から外れる、使えない日に動かす、などはエンジンが拒み 422(code=PLAN_INVARIANT_VIOLATION)。
-        確定済みの計画には手直しできない(409)。
+        カレンダー上の手直し(F5)を記録する。アプリ層はエンジンの evaluate で再評価し、手直しと理由と結果を記録してから新しい版を返す。
+        1回の湯入れが下限〜上限から外れる、使えない日に置く、などは受け付けて `violations` に出す(UI が印を付け、続けて直せるように)。
+        確定済みの計画には手直しできない(409)。base_version が現在の版と違えば 409。
       requestBody:
         required: true
         content:
@@ -455,13 +464,38 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationError" }
+  /plans/{plan_id}/adjustments/preview:
+    parameters:
+      - $ref: "#/components/parameters/PlanId"
+    post:
+      tags: [plans]
+      operationId: previewAdjustment
+      description: |
+        手直しを記録せずに試す(ドラッグ中の表示用)。結果の計画(version は変わらない)と violations を返す。
+        応答は 1 秒以内を目安にする(エンジンの evaluate は最適化しない)。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdjustmentInput" }
+      responses:
+        "200":
+          description: 手直しした場合の計画(記録しない)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Plan" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /plans/{plan_id}/confirm:
     parameters:
       - $ref: "#/components/parameters/PlanId"
     post:
       tags: [plans]
       operationId: confirmPlan
-      description: 現在の版を採用した計画として確定し、記録する。確定は取り消せない(新しい計画を作り直す)。
+      description: |
+        現在の版を採用した計画として確定し、記録する。確定は取り消せない(新しい計画を作り直す)。
+        violations が残っていれば確定できない(409、code=PLAN_HAS_VIOLATIONS)。
       requestBody:
         required: false
         content:
@@ -589,7 +623,7 @@ components:
                 - NOT_FOUND
                 - CONFLICT
                 - ENGINE_REJECTED
-                - PLAN_INVARIANT_VIOLATION
+                - PLAN_HAS_VIOLATIONS
                 - ENGINE_FAILED
                 - RECORDING_FAILED
                 - INTERNAL
@@ -605,7 +639,7 @@ components:
                   message: { type: string }
             engine_error:
               type: [object, "null"]
-              description: エンジンのエラー(contracts/engine/schemas/error.schema.json の error)。ENGINE_* と PLAN_INVARIANT_VIOLATION のとき。
+              description: エンジンのエラー(contracts/engine/schemas/error.schema.json の error)。ENGINE_* のとき。
     Health:
       type: object
       required: [status, app_version, engine_version, schema_version, api_version]
@@ -614,7 +648,7 @@ components:
         app_version: { type: string }
         engine_version: { type: string }
         schema_version: { type: string }
-        api_version: { type: string, const: 0.1.0 }
+        api_version: { type: string, const: 0.2.0 }
     Page:
       type: object
       required: [items, total, limit, offset]
@@ -721,16 +755,18 @@ components:
         pour_count: { type: integer, minimum: 0, description: その日の湯入れ回数(使えない日は 0) }
         pours:
           type: array
-          description: 確定した計画のこの日の湯入れ(表示用)
+          description: この日の湯入れ(表示用)。plan_id を指定したときはその計画の、省略したときは確定した計画の湯入れ
           items:
             type: object
-            required: [plan_id, pour_index, lot_no, total_kg, has_late]
+            required: [plan_id, plan_state, pour_index, lot_no, total_kg, has_late, has_violation]
             properties:
               plan_id: { type: integer }
+              plan_state: { type: string, enum: [draft, confirmed] }
               pour_index: { type: integer, minimum: 1 }
               lot_no: { type: string }
               total_kg: { $ref: "#/components/schemas/Kg" }
               has_late: { type: boolean, description: 納期を過ぎる部品を含むか }
+              has_violation: { type: boolean, description: 下限〜上限を外れるなど、確定できない状態か }
     CalendarOverrideInput:
       type: object
       required: [is_working]
@@ -808,7 +844,7 @@ components:
         adjustment_count: { type: integer }
     Plan:
       type: object
-      required: [id, created_at, period_from, period_to, state, version, engine_version, settings, pours, unassigned, orders, evaluation, baseline_evaluation, difference]
+      required: [id, created_at, period_from, period_to, state, version, engine_version, settings, pours, unassigned, orders, evaluation, baseline_evaluation, difference, violations]
       properties:
         id: { type: integer }
         created_at: { type: string, format: date-time }
@@ -870,6 +906,10 @@ components:
             remainder_kg: { type: number }
             remelt_amount_yen: { $ref: "#/components/schemas/Yen" }
             loss_amount_yen: { $ref: "#/components/schemas/Yen" }
+        violations:
+          type: array
+          description: 確定を妨げる箇所(手直しで下限〜上限を外れた湯入れなど)。エンジンの出力そのまま、空なら確定できる
+          items: { $ref: "#/components/schemas/Violation" }
         confirmed_at: { type: [string, "null"], format: date-time }
     Pour:
       type: object
@@ -923,22 +963,43 @@ components:
             total: { type: integer }
         remelt_amount_yen: { $ref: "#/components/schemas/Yen" }
         loss_amount_yen: { $ref: "#/components/schemas/Yen" }
+    Violation:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, enum: [LOT_OUT_OF_RANGE, DAY_NOT_AVAILABLE, POUR_SLOT_FULL, DUPLICATE_SLOT, QUANTITY_MISMATCH, UNKNOWN_ORDER] }
+        message: { type: string, description: 画面にそのまま出せる日本語 }
+        date: { type: [string, "null"], format: date }
+        pour_index: { type: [integer, "null"] }
+        lot_no: { type: [string, "null"] }
+        order_id: { type: [integer, "null"] }
+        total_kg: { type: [number, "null"] }
     AdjustmentInput:
       type: object
+      description: |
+        カレンダー上の操作1回分。ドラッグの種類に対応する:
+        湯入れのブロックを別の日・回へ動かす = move_pour、2つの湯入れを入れ替える = swap_pours、
+        湯入れの中の部品を別の湯入れ(または空いた枠に作る新しい湯入れ)へ動かす = move_item、元に戻す = revert。
       required: [kind, reason]
       additionalProperties: false
       properties:
-        kind: { type: string, enum: [move_item, move_pour] }
+        kind: { type: string, enum: [move_item, move_pour, swap_pours, revert] }
         base_version: { type: integer, minimum: 0, description: 手直しの元にした版。現在の版と違えば 409 }
         move_item:
           type: object
-          description: "kind=move_item: 部品をあるロットから別のロットへ移す"
-          required: [order_id, quantity, from_lot_no, to_lot_no]
+          required: [order_id, quantity, from_lot_no]
+          description: "kind=move_item: 部品を別の湯入れへ移す。to_lot_no か to_new_pour のどちらか一方を指定する。移した結果、元の湯入れが空になれば消える"
           properties:
             order_id: { type: integer }
             quantity: { type: integer, minimum: 1 }
             from_lot_no: { type: string }
-            to_lot_no: { type: string }
+            to_lot_no: { type: [string, "null"] }
+            to_new_pour:
+              type: [object, "null"]
+              required: [date, pour_index]
+              properties:
+                date: { type: string, format: date }
+                pour_index: { type: integer, minimum: 1 }
         move_pour:
           type: object
           description: "kind=move_pour: 湯入れ(ロット)を別の日・回へ動かす"
@@ -947,6 +1008,19 @@ components:
             lot_no: { type: string }
             to_date: { type: string, format: date }
             to_pour_index: { type: integer, minimum: 1 }
+        swap_pours:
+          type: object
+          description: "kind=swap_pours: 2つの湯入れの日・回を入れ替える"
+          required: [lot_no_a, lot_no_b]
+          properties:
+            lot_no_a: { type: string }
+            lot_no_b: { type: string }
+        revert:
+          type: object
+          description: "kind=revert: 指定した版の状態に戻す(履歴は消さず、新しい版として記録する。元に戻す操作に使う)"
+          required: [to_version]
+          properties:
+            to_version: { type: integer, minimum: 0 }
         reason: { type: [string, "null"], maxLength: 2000, description: 空欄でも受け付けるが、UI は入力を促す }
     Adjustment:
       type: object
@@ -955,7 +1029,7 @@ components:
         id: { type: integer }
         plan_id: { type: integer }
         version: { type: integer, minimum: 1, description: この手直しでできた版 }
-        kind: { type: string, enum: [move_item, move_pour] }
+        kind: { type: string, enum: [move_item, move_pour, swap_pours, revert] }
         detail: { type: object }
         reason: { type: [string, "null"] }
         created_at: { type: string, format: date-time }

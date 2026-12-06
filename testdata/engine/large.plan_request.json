@@ -1,5 +1,5 @@
 {
- "contract_version": "0.1.0",
+ "contract_version": "0.2.0",
  "request_id": "dummy-large",
  "constraints": {
   "pour_capacity_g": 120000,
@@ -3184,7 +3184,6 @@
    "remainder": 1
   },
   "random_seed": 12345,
-  "max_iterations": 200000,
-  "time_limit_ms": 30000
+  "max_iterations": 200000
  }
 }

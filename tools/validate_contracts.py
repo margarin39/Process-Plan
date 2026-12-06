@@ -136,6 +136,8 @@ def main() -> int:
         for s in res["schedule"]:
             if s["date"] not in slots or s["pour_index"] > slots[s["date"]]:
                 fail(ex / "tiny.plan_result.json", f"pour slot {s['date']}#{s['pour_index']} not available")
+        if res["violations"]:
+            fail(ex / "tiny.plan_result.json", "plan output must not have violations")
         o = res["evaluation"]["objective"]
         if o["total"] != o["unfilled"] + o["lateness"] + o["remainder"]:
             fail(ex / "tiny.plan_result.json", "objective.total != sum of parts")
