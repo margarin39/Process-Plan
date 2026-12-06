@@ -238,3 +238,13 @@ ol.history .hv { font-size: 11px; color: var(--accent); }
 }
 tr.drag-row { cursor: grab; }
 tr.drag-row:hover td:first-child::before { content: "⋮⋮ "; color: #b0b5bb; font-size: 10px; }
+
+/* 再計算と鍵(v0.3.0) */
+.plan-select { font: inherit; padding: 3px 6px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.replan-label { font-size: 12px; padding: 1px 8px; border-radius: 10px; background: #eef0f2; color: #3b4148; }
+.pour.fixed { border-left-color: #3b4148; background-image: linear-gradient(90deg, rgba(59, 65, 72, 0.08), transparent 40%); }
+.pour.locked { border-left-color: #3b4148; box-shadow: inset 0 0 0 1px #3b4148; }
+.mark-lock, .mark-fixed { font-size: 11px; }
+.lock-row { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 12px; flex-wrap: wrap; }
+.lock-btn.on { background: #3b4148; border-color: #3b4148; color: #fff; }
+.date-input { font: inherit; padding: 3px 6px; border: 1px solid var(--line); border-radius: 4px; }

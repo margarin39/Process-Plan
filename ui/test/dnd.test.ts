@@ -56,3 +56,10 @@ test("計画に入らなかった部品を湯入れ・空いた枠へ → move_i
   assert.deepEqual(b?.move_item?.to_new_pour, { date: "2027-02-27", pour_index: 1 });
   assert.equal(b?.move_item?.quantity, 2);
 });
+
+test("鍵の説明と影響する湯入れ", () => {
+  const a = { kind: "lock_pour", lock_pour: { lot_no: "L0003" }, reason: null } as const;
+  assert.equal(describeAdjustment(a), "湯入れ L0003 に鍵をかける");
+  assert.deepEqual(affectedLots(a), ["L0003"]);
+  assert.equal(describeAdjustment({ kind: "unlock_pour", unlock_pour: { lot_no: "L0003" }, reason: null }), "湯入れ L0003 の鍵を外す");
+});

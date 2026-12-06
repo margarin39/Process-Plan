@@ -105,3 +105,47 @@ test("計画に入らなかった部品を空いた枠へ入れると、未割�
     (e: unknown) => e instanceof ApiError && e.status === 422,
   );
 });
+
+test("鍵をかけて再計算すると、直近と鍵付きを残し、急な注文を含めた新しい計画ができる(v0.3.0)", async () => {
+  const api = new MockApi(FIXTURE, { now: fixed });
+  const base = await api.getPlan(1);
+  assert.equal(base.base_plan_id, null);
+  assert.equal(base.replan_horizon_until, "2027-02-12", "今日(2/10)から 2 稼働日目は 2/12");
+  assert.ok(!base.orders.some((o) => o.order_code === "RUSH01"), "元の計画に急な注文は入っていない");
+
+  const locked = base.pours.find((p) => p.date === "2027-02-22")!;
+  const v1 = await api.createAdjustment(1, { kind: "lock_pour", base_version: 0, lock_pour: { lot_no: locked.lot_no }, reason: "鍵をかける" });
+  assert.equal(v1.version, 1);
+  assert.ok(v1.pours.find((p) => p.lot_no === locked.lot_no)!.locked);
+  assert.equal(v1.pours.find((p) => p.lot_no === locked.lot_no)!.fixed, false, "再計算でない計画の fixed は false");
+
+  const re = await api.replanPlan(1, {});
+  assert.equal(re.base_plan_id, 1);
+  assert.equal(re.version, 0);
+  assert.equal(re.period_from, "2027-02-10");
+  assert.equal(re.fixed_until, "2027-02-12");
+  const kept = re.pours.filter((p) => p.fixed);
+  assert.deepEqual(
+    kept.map((p) => [p.lot_no, p.date, p.fixed_reason]),
+    [
+      [base.pours.find((p) => p.date === "2027-02-10")!.lot_no, "2027-02-10", "HORIZON"],
+      [base.pours.find((p) => p.date === "2027-02-12")!.lot_no, "2027-02-12", "HORIZON"],
+      [locked.lot_no, "2027-02-22", "LOCKED"],
+    ],
+  );
+  assert.ok(re.pours.every((p) => p.date >= "2027-02-10"), "基準日より前は済みとして入らない");
+  assert.ok(re.orders.some((o) => o.order_code === "RUSH01"), "急な注文が対象に入る");
+  for (const o of re.orders) assert.equal(o.scheduled_quantity + o.unassigned_quantity, o.quantity, "数量は変わらない");
+  assert.equal((await api.getPlan(1)).version, 1, "元の計画は変わらない");
+  assert.equal((await api.listPlans()).total, 2);
+
+  // 同じ入力からは同じ結果
+  const api2 = new MockApi(FIXTURE, { now: fixed });
+  await api2.createAdjustment(1, { kind: "lock_pour", base_version: 0, lock_pour: { lot_no: locked.lot_no }, reason: "鍵をかける" });
+  assert.deepEqual(await api2.replanPlan(1, {}), re);
+
+  // 固定 0 日なら鍵付きだけ残る
+  const re0 = await api.replanPlan(1, { horizon_working_days: 0 });
+  assert.deepEqual(re0.pours.filter((p) => p.fixed).map((p) => p.lot_no), [locked.lot_no]);
+  await assert.rejects(api.replanPlan(1, { horizon_working_days: 11 }), (e: unknown) => e instanceof ApiError && e.status === 422);
+});

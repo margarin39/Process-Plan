@@ -86,6 +86,10 @@ export function describeAdjustment(input: AdjustmentInput, orderCode?: (id: numb
     }
     case "revert":
       return `版 ${input.revert?.to_version ?? "?"} の状態に戻す`;
+    case "lock_pour":
+      return `湯入れ ${input.lock_pour?.lot_no ?? "?"} に鍵をかける`;
+    case "unlock_pour":
+      return `湯入れ ${input.unlock_pour?.lot_no ?? "?"} の鍵を外す`;
   }
 }
 
@@ -101,6 +105,10 @@ export function affectedLots(input: AdjustmentInput): string[] {
       if (!m) return [];
       return [m.from_lot_no, m.to_lot_no].filter((x): x is string => !!x);
     }
+    case "lock_pour":
+      return input.lock_pour ? [input.lock_pour.lot_no] : [];
+    case "unlock_pour":
+      return input.unlock_pour ? [input.unlock_pour.lot_no] : [];
     case "revert":
       return [];
   }
