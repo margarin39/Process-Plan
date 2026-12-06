@@ -169,7 +169,8 @@ export type ViolationCode =
   | "POUR_SLOT_FULL"
   | "DUPLICATE_SLOT"
   | "QUANTITY_MISMATCH"
-  | "UNKNOWN_ORDER";
+  | "UNKNOWN_ORDER"
+  | "FIXED_POUR_CHANGED";
 
 export interface Violation {
   code: ViolationCode;
