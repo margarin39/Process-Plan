@@ -1,6 +1,6 @@
 // アプリ API のモック(UI 開発用。?mock=1 のときだけ読み込む)。
 // アプリ層とエンジンができるまで、画面を契約どおりの形で動かすためのもの。
-// ここの集計(合計 kg、遅れ日数、violations)は契約の説明を真似た簡易版で、本物の計算ではない。
+// ここの集計(合計 kg、遅れ日数、violations、再計算の詰め方)は契約の説明を真似た簡易版で、本物の計算ではない。
 // 本番の画面はこのファイルを読み込まない(main.ts が動的 import する)。
 import {
   ApiError,
@@ -16,16 +16,21 @@ import {
   type PlanOrder,
   type PlanSummary,
   type Pour,
+  type ReplanInput,
   type UnassignedItem,
   type Violation,
 } from "../api.js";
-import { isoWeekday } from "../dates.js";
+import { addDays, isoWeekday } from "../dates.js";
 import type { MockFixture, MockOrder } from "./types.js";
 
 interface LotState {
   lot_no: string;
   date: string;
   pour_index: number;
+  locked: boolean;
+  /** この計画を作るときに固定として残した */
+  fixed: boolean;
+  fixed_reason: "LOCKED" | "HORIZON" | null;
   items: { order_id: number; quantity: number }[];
 }
 
@@ -34,15 +39,28 @@ interface VersionState {
   unassigned: { order_id: number; quantity: number; reason: "CANNOT_FILL" | "NO_AVAILABLE_DAY" }[];
 }
 
+interface PlanState {
+  id: number;
+  created_at: string;
+  period_from: string;
+  period_to: string;
+  base_plan_id: number | null;
+  fixed_until: string | null;
+  /** この計画の対象の受注と数量(再計算では済んだ分を差し引いた数) */
+  quantities: Map<number, number>;
+  versions: VersionState[];
+  adjustments: Adjustment[];
+  confirmedAt: string | null;
+}
+
 interface DayState {
   date: string;
   holiday_name: string | null;
   override: CalendarOverrideInput | null;
 }
 
-const PLAN_ID = 1;
-const CREATED_AT = "2026-12-06T09:00:00+09:00";
 const WEIGHTS = { unfilled: 1_000_000, lateness: 1000, remainder: 1 };
+const DEFAULT_HORIZON = 2;
 
 function clone<T>(v: T): T {
   return JSON.parse(JSON.stringify(v)) as T;
@@ -67,9 +85,8 @@ export class MockApi implements Api {
   readonly isMock = true;
   private readonly orders = new Map<number, MockOrder>();
   private readonly days = new Map<string, DayState>();
-  private readonly versions: VersionState[];
-  private readonly adjustments: Adjustment[] = [];
-  private confirmedAt: string | null = null;
+  private readonly plans: PlanState[] = [];
+  private adjustmentSeq = 0;
   private readonly latencyMs: number;
   private readonly now: () => string;
 
@@ -78,25 +95,45 @@ export class MockApi implements Api {
     this.now = opts.now ?? (() => new Date().toISOString());
     for (const o of fx.orders) this.orders.set(o.id, o);
     for (const d of fx.days) this.days.set(d.date, { ...d, override: d.override ? { ...d.override } : null });
-    this.versions = [
-      {
-        lots: fx.lots.map((l) => ({
-          lot_no: l.lot_no,
-          date: l.date,
-          pour_index: l.pour_index,
-          items: l.items.map((it) => ({ order_id: it[0] ?? 0, quantity: it[1] ?? 0 })),
-        })),
-        unassigned: fx.unassigned.map((u) => ({
-          order_id: u.order_id,
-          quantity: u.quantity,
-          reason: u.reason === "CANNOT_FILL" ? "CANNOT_FILL" : "NO_AVAILABLE_DAY",
-        })),
-      },
-    ];
+    this.plans.push({
+      id: 1,
+      created_at: "2026-12-06T09:00:00+09:00",
+      period_from: fx.period_from,
+      period_to: fx.period_to,
+      base_plan_id: null,
+      fixed_until: null,
+      quantities: new Map(fx.orders.filter((o) => !o.added_after_plan).map((o) => [o.id, o.quantity])),
+      versions: [
+        {
+          lots: fx.lots.map((l) => ({
+            lot_no: l.lot_no,
+            date: l.date,
+            pour_index: l.pour_index,
+            locked: false,
+            fixed: false,
+            fixed_reason: null,
+            items: l.items.map((it) => ({ order_id: it[0] ?? 0, quantity: it[1] ?? 0 })),
+          })),
+          unassigned: fx.unassigned.map((u) => ({
+            order_id: u.order_id,
+            quantity: u.quantity,
+            reason: u.reason === "CANNOT_FILL" ? "CANNOT_FILL" : "NO_AVAILABLE_DAY",
+          })),
+        },
+      ],
+      adjustments: [],
+      confirmedAt: null,
+    });
   }
 
   private async wait(): Promise<void> {
     if (this.latencyMs > 0) await new Promise((r) => setTimeout(r, this.latencyMs));
+  }
+
+  private plan(id: number): PlanState {
+    const p = this.plans.find((x) => x.id === id);
+    if (!p) throw err(404, "NOT_FOUND", "計画が見つかりません");
+    return p;
   }
 
   // ---- カレンダー ----
@@ -128,19 +165,31 @@ export class MockApi implements Api {
       pours: (plan?.pours ?? [])
         .filter((p) => p.date === date)
         .map((p) => ({
-          plan_id: PLAN_ID,
+          plan_id: plan?.id ?? 0,
           plan_state: plan?.state ?? "draft",
           pour_index: p.pour_index,
           lot_no: p.lot_no,
           total_kg: p.total_kg,
           has_late: p.items.some((it) => it.late_days > 0),
           has_violation: bad.has(p.lot_no),
+          locked: p.locked,
+          fixed: p.fixed,
         })),
     };
   }
 
   private isAvailable(date: string): boolean {
     return this.dayAvailability(this.dayState(date)).is_available;
+  }
+
+  /** from から数えて n 番目の稼働日(from が稼働日なら 1 番目)。to を越えたら null */
+  private nthWorkingDay(from: string, n: number, to: string): string | null {
+    if (n <= 0) return null;
+    let count = 0;
+    for (let d = from; d <= to; d = addDays(d, 1)) {
+      if (this.isAvailable(d) && ++count === n) return d;
+    }
+    return null;
   }
 
   /** 納期の翌日から date までの稼働日数(モック用の近似) */
@@ -153,7 +202,13 @@ export class MockApi implements Api {
 
   // ---- 計画の組み立て ----
 
-  private build(vs: VersionState, version: number): Plan {
+  private order(id: number): MockOrder {
+    const o = this.orders.get(id);
+    if (!o) throw err(422, "VALIDATION_ERROR", `受注 ${id} がありません`);
+    return o;
+  }
+
+  private build(ps: PlanState, vs: VersionState, version: number): Plan {
     const s = this.fx.settings;
     const cap = s.pour_capacity_kg;
     const money = (rem: number) => ({
@@ -163,16 +218,11 @@ export class MockApi implements Api {
           ? null
           : Math.round(rem * s.unit_price_yen_per_kg * s.remelt_loss_rate),
     });
-    const order = (id: number): MockOrder => {
-      const o = this.orders.get(id);
-      if (!o) throw err(422, "VALIDATION_ERROR", `受注 ${id} がありません`);
-      return o;
-    };
 
     const lots = [...vs.lots].sort((a, b) => (a.date === b.date ? a.pour_index - b.pour_index : a.date < b.date ? -1 : 1));
     const pours: Pour[] = lots.map((l) => {
       const items = l.items.map((it) => {
-        const o = order(it.order_id);
+        const o = this.order(it.order_id);
         return {
           order_id: o.id,
           order_code: o.code,
@@ -195,11 +245,14 @@ export class MockApi implements Api {
         remainder_rate: rem / cap,
         items,
         money: money(rem),
+        locked: l.locked,
+        fixed: l.fixed,
+        fixed_reason: l.fixed ? l.fixed_reason : null,
       };
     });
 
     const unassigned: UnassignedItem[] = vs.unassigned.map((u) => {
-      const o = order(u.order_id);
+      const o = this.order(u.order_id);
       return {
         order_id: o.id,
         order_code: o.code,
@@ -211,17 +264,18 @@ export class MockApi implements Api {
       };
     });
 
-    const orders: PlanOrder[] = [...this.orders.values()].map((o) => {
+    const orders: PlanOrder[] = [...ps.quantities.entries()].map(([id, quantity]) => {
+      const o = this.order(id);
       const scheduled = pours.flatMap((p) => p.items.filter((it) => it.order_id === o.id).map((it) => ({ p, it })));
       const scheduled_quantity = scheduled.reduce((a, x) => a + x.it.quantity, 0);
-      const unassigned_quantity = o.quantity - scheduled_quantity;
+      const unassigned_quantity = quantity - scheduled_quantity;
       const last = scheduled.reduce<string | null>((a, x) => (a === null || x.p.date > a ? x.p.date : a), null);
       const completion_date = unassigned_quantity === 0 ? last : null;
       return {
         order_id: o.id,
         order_code: o.code,
         due_date: o.due_date,
-        quantity: o.quantity,
+        quantity,
         scheduled_quantity,
         unassigned_quantity,
         completion_date,
@@ -276,14 +330,15 @@ export class MockApi implements Api {
     }
 
     const evaluation = this.evaluate(pours, unassigned, orders);
-    const baseline = version === 0 ? evaluation : this.build(this.versions[0] as VersionState, 0).evaluation;
+    const baseline = version === 0 ? evaluation : this.build(ps, ps.versions[0] as VersionState, 0).evaluation;
     const diffYen = (a: number | null, b: number | null) => (a === null || b === null ? null : a - b);
+    const today = this.fx.today;
     return {
-      id: PLAN_ID,
-      created_at: CREATED_AT,
-      period_from: this.fx.period_from,
-      period_to: this.fx.period_to,
-      state: this.confirmedAt ? "confirmed" : "draft",
+      id: ps.id,
+      created_at: ps.created_at,
+      period_from: ps.period_from,
+      period_to: ps.period_to,
+      state: ps.confirmedAt ? "confirmed" : "draft",
       version,
       engine_version: "mock",
       settings: {
@@ -304,7 +359,10 @@ export class MockApi implements Api {
         loss_amount_yen: diffYen(baseline.loss_amount_yen, evaluation.loss_amount_yen),
       },
       violations,
-      confirmed_at: this.confirmedAt,
+      confirmed_at: ps.confirmedAt,
+      base_plan_id: ps.base_plan_id,
+      fixed_until: ps.fixed_until,
+      replan_horizon_until: this.nthWorkingDay(today, DEFAULT_HORIZON, ps.period_to),
     };
   }
 
@@ -339,24 +397,29 @@ export class MockApi implements Api {
     };
   }
 
-  private current(): { vs: VersionState; version: number } {
-    const version = this.versions.length - 1;
-    return { vs: this.versions[version] as VersionState, version };
+  private current(ps: PlanState): { vs: VersionState; version: number } {
+    const version = ps.versions.length - 1;
+    return { vs: ps.versions[version] as VersionState, version };
   }
 
-  private nextLotNo(vs: VersionState): string {
+  private latest(ps: PlanState): Plan {
+    const { vs, version } = this.current(ps);
+    return this.build(ps, vs, version);
+  }
+
+  /** 新しいロット番号(すべての計画・版と extra の中で一番大きい番号の次) */
+  private nextLotNo(extra: LotState[] = []): string {
     let max = 0;
-    for (const v of this.versions.concat([vs])) {
-      for (const l of v.lots) max = Math.max(max, Number(l.lot_no.replace(/\D/g, "")) || 0);
-    }
+    const see = (l: LotState) => (max = Math.max(max, Number(l.lot_no.replace(/\D/g, "")) || 0));
+    for (const p of this.plans) for (const v of p.versions) v.lots.forEach(see);
+    extra.forEach(see);
     return `L${String(max + 1).padStart(4, "0")}`;
   }
 
   /** 手直しを当てた新しい状態を返す(記録はしない) */
-  private apply(planId: number, input: AdjustmentInput): VersionState {
-    if (planId !== PLAN_ID) throw err(404, "NOT_FOUND", "計画が見つかりません");
-    if (this.confirmedAt) throw err(409, "CONFLICT", "確定済みの計画は手直しできません");
-    const { vs, version } = this.current();
+  private apply(ps: PlanState, input: AdjustmentInput): VersionState {
+    if (ps.confirmedAt) throw err(409, "CONFLICT", "確定済みの計画は手直しできません");
+    const { vs, version } = this.current(ps);
     if (input.base_version !== undefined && input.base_version !== version) {
       throw err(409, "CONFLICT", "計画がほかの操作で更新されています。表示を読み直してください");
     }
@@ -382,6 +445,13 @@ export class MockApi implements Api {
         const b = lot(m.lot_no_b);
         [a.date, b.date] = [b.date, a.date];
         [a.pour_index, b.pour_index] = [b.pour_index, a.pour_index];
+        return next;
+      }
+      case "lock_pour":
+      case "unlock_pour": {
+        const m = input.kind === "lock_pour" ? input.lock_pour : input.unlock_pour;
+        if (!m) throw err(422, "VALIDATION_ERROR", `${input.kind} がありません`);
+        lot(m.lot_no).locked = input.kind === "lock_pour";
         return next;
       }
       case "move_item": {
@@ -418,7 +488,7 @@ export class MockApi implements Api {
           to = lot(m.to_lot_no);
         } else {
           const np = m.to_new_pour as { date: string; pour_index: number };
-          to = { lot_no: this.nextLotNo(next), date: np.date, pour_index: np.pour_index, items: [] };
+          to = { lot_no: this.nextLotNo(next.lots), date: np.date, pour_index: np.pour_index, locked: false, fixed: false, fixed_reason: null, items: [] };
           next.lots.push(to);
         }
         const existing = to.items.find((it) => it.order_id === m.order_id);
@@ -429,32 +499,117 @@ export class MockApi implements Api {
       }
       case "revert": {
         const m = input.revert;
-        const target = m ? this.versions[m.to_version] : undefined;
+        const target = m ? ps.versions[m.to_version] : undefined;
         if (!target) throw err(422, "VALIDATION_ERROR", "戻す版がありません");
         return clone(target);
       }
     }
   }
 
+  // ---- 再計算(モック: 納期順に詰めて、空いている枠へ順に置くだけ) ----
+
+  private replan(base: PlanState, input: ReplanInput): PlanState {
+    const asOf = input.as_of ?? this.fx.today;
+    const periodTo = input.period_to ?? base.period_to;
+    const horizon = input.horizon_working_days ?? DEFAULT_HORIZON;
+    if (horizon < 0 || horizon > 10) throw err(422, "VALIDATION_ERROR", "固定する稼働日数は 0〜10 で指定してください");
+    if (periodTo < asOf) throw err(422, "VALIDATION_ERROR", "期間の終わりが基準日より前です");
+    const fixedUntil = this.nthWorkingDay(asOf, horizon, periodTo);
+    const { vs } = this.current(base);
+    const cap = Math.round(this.fx.settings.pour_capacity_kg * 1000);
+    const minFill = Math.round(this.fx.settings.min_fill_kg * 1000);
+
+    // 済んだ分を差し引いた数量。対象は元の計画の受注と、その後に入った受注
+    const quantities = new Map<number, number>();
+    for (const o of this.orders.values()) quantities.set(o.id, base.quantities.get(o.id) ?? o.quantity);
+    const lots: LotState[] = [];
+    for (const l of vs.lots) {
+      if (l.date < asOf) {
+        for (const it of l.items) quantities.set(it.order_id, (quantities.get(it.order_id) ?? 0) - it.quantity);
+      } else if (l.locked || (fixedUntil !== null && l.date <= fixedUntil)) {
+        lots.push({ ...clone(l), fixed: true, fixed_reason: l.locked ? "LOCKED" : "HORIZON" });
+      }
+    }
+    for (const [id, q] of [...quantities]) if (q <= 0) quantities.delete(id);
+
+    const left = new Map(quantities);
+    for (const l of lots) for (const it of l.items) left.set(it.order_id, (left.get(it.order_id) ?? 0) - it.quantity);
+
+    // 残りを納期順に詰める
+    const todo = [...left.entries()]
+      .filter(([, q]) => q > 0)
+      .map(([id, q]) => ({ o: this.order(id), q }))
+      .sort((a, b) => (a.o.due_date === b.o.due_date ? a.o.code.localeCompare(b.o.code) : a.o.due_date < b.o.due_date ? -1 : 1));
+    const packed: { order_id: number; quantity: number }[][] = [];
+    let cur: { order_id: number; quantity: number }[] = [];
+    let curG = 0;
+    for (const t of todo) {
+      let q = t.q;
+      while (q > 0) {
+        const fit = Math.min(q, Math.floor((cap - curG) / t.o.weight_g));
+        if (fit > 0) {
+          cur.push({ order_id: t.o.id, quantity: fit });
+          curG += fit * t.o.weight_g;
+          q -= fit;
+        }
+        if (fit === 0 || curG >= minFill) {
+          if (cur.length > 0) packed.push(cur);
+          cur = [];
+          curG = 0;
+        }
+      }
+    }
+    const unassigned: VersionState["unassigned"] = cur.map((it) => ({ ...it, reason: "CANNOT_FILL" as const }));
+
+    // 固定の湯入れが無い枠へ順に置く
+    const used = new Set(lots.map((l) => `${l.date}#${l.pour_index}`));
+    const free: { date: string; pour_index: number }[] = [];
+    for (let d = asOf; d <= periodTo; d = addDays(d, 1)) {
+      const a = this.dayAvailability(this.dayState(d));
+      for (let i = 1; i <= a.pour_count; i++) if (!used.has(`${d}#${i}`)) free.push({ date: d, pour_index: i });
+    }
+    for (const items of packed) {
+      const slot = free.shift();
+      if (!slot) {
+        unassigned.push(...items.map((it) => ({ ...it, reason: "NO_AVAILABLE_DAY" as const })));
+        continue;
+      }
+      lots.push({ lot_no: this.nextLotNo(lots), ...slot, locked: false, fixed: false, fixed_reason: null, items });
+    }
+    return {
+      id: Math.max(...this.plans.map((p) => p.id)) + 1,
+      created_at: this.now(),
+      period_from: asOf,
+      period_to: periodTo,
+      base_plan_id: base.id,
+      fixed_until: fixedUntil,
+      quantities,
+      versions: [{ lots, unassigned }],
+      adjustments: [],
+      confirmedAt: null,
+    };
+  }
+
   // ---- Api ----
 
   async getHealth(): Promise<Health> {
     await this.wait();
-    return { status: "ok", app_version: "mock", engine_version: "mock", schema_version: "0003", api_version: "0.2.1" };
+    return { status: "ok", app_version: "mock", engine_version: "mock", schema_version: "0004", api_version: "0.3.0" };
   }
 
   async getCalendar(from: string, to: string, planId?: number): Promise<{ days: CalendarDay[] }> {
     await this.wait();
     if (to < from) throw err(422, "VALIDATION_ERROR", "期間の指定が正しくありません");
-    if (planId !== undefined && planId !== PLAN_ID) throw err(404, "NOT_FOUND", "計画が見つかりません");
-    const plan = planId === PLAN_ID || this.confirmedAt ? this.build(this.current().vs, this.current().version) : null;
-    const days: CalendarDay[] = [];
-    for (let d = from; d <= to; ) {
-      days.push(this.toCalendarDay(d, plan));
-      const dt = new Date(`${d}T00:00:00Z`);
-      dt.setUTCDate(dt.getUTCDate() + 1);
-      d = dt.toISOString().slice(0, 10);
+    let plan: Plan | null = null;
+    if (planId !== undefined) plan = this.latest(this.plan(planId));
+    else {
+      const confirmed = this.plans
+        .filter((p) => p.confirmedAt)
+        .sort((a, b) => ((a.confirmedAt ?? "") < (b.confirmedAt ?? "") ? 1 : -1))[0];
+      if (confirmed) plan = this.latest(confirmed);
     }
+    const days: CalendarDay[] = [];
+    for (let d = from; d <= to; d = addDays(d, 1)) days.push(this.toCalendarDay(d, plan));
     return { days };
   }
 
@@ -474,70 +629,72 @@ export class MockApi implements Api {
 
   async listPlans(limit = 50, offset = 0): Promise<Page<PlanSummary>> {
     await this.wait();
-    const p = this.build(this.current().vs, this.current().version);
-    const item: PlanSummary = {
-      id: p.id,
-      created_at: p.created_at,
-      period_from: p.period_from,
-      period_to: p.period_to,
-      state: p.state,
-      pour_count: p.evaluation.pour_count,
-      unassigned_kg: p.evaluation.unassigned_kg,
-      late_order_count: p.evaluation.late_order_count,
-      remainder_rate: p.evaluation.remainder_rate,
-      adjustment_count: this.adjustments.length,
-    };
-    return { items: offset === 0 ? [item] : [], total: 1, limit, offset };
+    const items = [...this.plans]
+      .sort((a, b) => b.id - a.id)
+      .map((ps): PlanSummary => {
+        const p = this.latest(ps);
+        return {
+          id: p.id,
+          created_at: p.created_at,
+          period_from: p.period_from,
+          period_to: p.period_to,
+          state: p.state,
+          pour_count: p.evaluation.pour_count,
+          unassigned_kg: p.evaluation.unassigned_kg,
+          late_order_count: p.evaluation.late_order_count,
+          remainder_rate: p.evaluation.remainder_rate,
+          adjustment_count: ps.adjustments.length,
+        };
+      });
+    return { items: items.slice(offset, offset + limit), total: items.length, limit, offset };
   }
 
   async getPlan(planId: number): Promise<Plan> {
     await this.wait();
-    if (planId !== PLAN_ID) throw err(404, "NOT_FOUND", "計画が見つかりません");
-    return this.build(this.current().vs, this.current().version);
+    return this.latest(this.plan(planId));
   }
 
   async listAdjustments(planId: number): Promise<{ items: Adjustment[] }> {
     await this.wait();
-    if (planId !== PLAN_ID) throw err(404, "NOT_FOUND", "計画が見つかりません");
-    return { items: clone(this.adjustments) };
+    return { items: clone(this.plan(planId).adjustments) };
   }
 
   async previewAdjustment(planId: number, input: AdjustmentInput, signal?: AbortSignal): Promise<Plan> {
     await this.wait();
     if (signal?.aborted) throw new DOMException("aborted", "AbortError");
-    const next = this.apply(planId, input);
-    return this.build(next, this.current().version);
+    const ps = this.plan(planId);
+    const next = this.apply(ps, input);
+    return this.build(ps, next, this.current(ps).version);
   }
 
   async createAdjustment(planId: number, input: AdjustmentInput): Promise<Plan> {
     await this.wait();
-    const next = this.apply(planId, input);
-    this.versions.push(next);
-    const version = this.versions.length - 1;
+    const ps = this.plan(planId);
+    const next = this.apply(ps, input);
+    ps.versions.push(next);
+    const version = ps.versions.length - 1;
     const { kind, reason } = input;
     const detail = (input[kind] ?? {}) as Record<string, unknown>;
-    this.adjustments.push({
-      id: this.adjustments.length + 1,
-      plan_id: planId,
-      version,
-      kind,
-      detail: clone(detail),
-      reason,
-      created_at: this.now(),
-    });
-    return this.build(next, version);
+    ps.adjustments.push({ id: ++this.adjustmentSeq, plan_id: planId, version, kind, detail: clone(detail), reason, created_at: this.now() });
+    return this.build(ps, next, version);
   }
 
   async confirmPlan(planId: number, _note: string | null): Promise<Plan> {
     await this.wait();
-    if (planId !== PLAN_ID) throw err(404, "NOT_FOUND", "計画が見つかりません");
-    if (this.confirmedAt) throw err(409, "CONFLICT", "この計画はすでに確定しています");
-    const { vs, version } = this.current();
-    const plan = this.build(vs, version);
+    const ps = this.plan(planId);
+    if (ps.confirmedAt) throw err(409, "CONFLICT", "この計画はすでに確定しています");
+    const plan = this.latest(ps);
     if (plan.violations.length > 0) {
       throw err(409, "PLAN_HAS_VIOLATIONS", `直すところが ${plan.violations.length} 件残っているため確定できません`);
     }
-    this.confirmedAt = this.now();
-    return this.build(vs, version);
+    ps.confirmedAt = this.now();
+    return this.latest(ps);
+  }
+
+  async replanPlan(planId: number, input: ReplanInput): Promise<Plan> {
+    await this.wait();
+    const ps = this.replan(this.plan(planId), input);
+    this.plans.push(ps);
+    return this.latest(ps);
   }
 }

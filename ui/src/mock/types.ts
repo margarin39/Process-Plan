@@ -10,6 +10,8 @@ export interface MockOrder {
   weight_g: number;
   quantity: number;
   due_date: string;
+  /** 元の計画を作った後に入った急な注文(元の計画には入っていない) */
+  added_after_plan?: boolean;
 }
 
 export interface MockLot {
@@ -22,6 +24,8 @@ export interface MockLot {
 
 export interface MockFixture {
   source: string;
+  /** モックの「今日」 */
+  today: string;
   settings: {
     pour_capacity_kg: number;
     min_fill_kg: number;
