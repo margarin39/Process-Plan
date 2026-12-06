@@ -6,7 +6,7 @@
   "$defs": {
     "contract_version": {
       "description": "エンジン API 契約の版。後方互換のない変更でメジャーを上げる(1.0.0 未満の間はマイナー)。",
-      "const": "0.1.0"
+      "const": "0.2.0"
     },
     "id": {
       "type": "string",
@@ -190,7 +190,7 @@
           "minimum": 0
         },
         "lateness": {
-          "description": "weights.lateness × Σ(遅れ日数 × その部品の重量 g)",
+          "description": "weights.lateness × Σ(遅れ日数 × その部品の重量 g)。遅れ日数は稼働日で数える",
           "type": "integer",
           "minimum": 0
         },
@@ -282,6 +282,47 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 10
+        }
+      }
+    },
+    "violation": {
+      "description": "手直しした計画が守っていない約束(evaluate が返す)。UI はカレンダー上で該当の湯入れに印を付ける。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "enum": [
+            "LOT_OUT_OF_RANGE",
+            "DAY_NOT_AVAILABLE",
+            "POUR_SLOT_FULL",
+            "DUPLICATE_SLOT",
+            "QUANTITY_MISMATCH",
+            "UNKNOWN_ORDER"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
+        "date": {
+          "$ref": "#/$defs/date"
+        },
+        "pour_index": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "lot_id": {
+          "$ref": "#/$defs/id"
+        },
+        "order_id": {
+          "$ref": "#/$defs/id"
+        },
+        "total_g": {
+          "$ref": "#/$defs/grams"
         }
       }
     }

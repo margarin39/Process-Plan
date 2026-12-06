@@ -46,10 +46,6 @@
             "UNKNOWN_PART",
             "UNKNOWN_ORDER",
             "PART_TOO_HEAVY",
-            "LOT_OUT_OF_RANGE",
-            "DAY_NOT_AVAILABLE",
-            "DUPLICATE_DAY",
-            "QUANTITY_MISMATCH",
             "UNKNOWN_COMMAND",
             "NOT_IMPLEMENTED",
             "INTERNAL"

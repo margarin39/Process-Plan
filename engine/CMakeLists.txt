@@ -23,6 +23,6 @@ target_link_libraries(ppos-engine PRIVATE ppos_common)
 
 enable_testing()
 add_test(NAME version COMMAND ppos-engine version)
-set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "\"contract_version\":\"0.1.0\"")
+set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "\"contract_version\":\"0.2.0\"")
 add_test(NAME unknown_command COMMAND ppos-engine no-such-command)
 set_tests_properties(unknown_command PROPERTIES WILL_FAIL TRUE)

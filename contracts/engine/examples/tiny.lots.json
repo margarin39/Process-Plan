@@ -1,13 +1,23 @@
 {
-  "contract_version": "0.1.0",
+  "contract_version": "0.2.0",
   "request_id": "example-tiny",
   "status": "ok",
   "lots": [
     {
       "lot_id": "L0001",
       "items": [
-        { "order_id": "O2", "part_id": "B", "quantity": 2, "weight_g": 38800 },
-        { "order_id": "O1", "part_id": "A", "quantity": 2, "weight_g": 80000 }
+        {
+          "order_id": "O2",
+          "part_id": "B",
+          "quantity": 2,
+          "weight_g": 38800
+        },
+        {
+          "order_id": "O1",
+          "part_id": "A",
+          "quantity": 2,
+          "weight_g": 80000
+        }
       ],
       "total_g": 118800,
       "remainder_g": 1200,
@@ -15,15 +25,31 @@
     }
   ],
   "unassigned": [
-    { "order_id": "O3", "part_id": "C", "quantity": 1, "weight_g": 50000, "reason": "CANNOT_FILL" }
+    {
+      "order_id": "O3",
+      "part_id": "C",
+      "quantity": 1,
+      "weight_g": 50000,
+      "reason": "CANNOT_FILL"
+    }
   ],
   "baseline": {
     "lots": [
       {
         "lot_id": "B0001",
         "items": [
-          { "order_id": "O2", "part_id": "B", "quantity": 2, "weight_g": 38800 },
-          { "order_id": "O1", "part_id": "A", "quantity": 2, "weight_g": 80000 }
+          {
+            "order_id": "O2",
+            "part_id": "B",
+            "quantity": 2,
+            "weight_g": 38800
+          },
+          {
+            "order_id": "O1",
+            "part_id": "A",
+            "quantity": 2,
+            "weight_g": 80000
+          }
         ],
         "total_g": 118800,
         "remainder_g": 1200,
@@ -31,7 +57,13 @@
       }
     ],
     "unassigned": [
-      { "order_id": "O3", "part_id": "C", "quantity": 1, "weight_g": 50000, "reason": "CANNOT_FILL" }
+      {
+        "order_id": "O3",
+        "part_id": "C",
+        "quantity": 1,
+        "weight_g": 50000,
+        "reason": "CANNOT_FILL"
+      }
     ]
   }
 }

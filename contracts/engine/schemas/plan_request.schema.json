@@ -12,6 +12,7 @@
     "parts",
     "orders",
     "available_days",
+    "working_days",
     "pricing",
     "settings"
   ],
@@ -106,6 +107,14 @@
         }
       }
     },
+    "working_days": {
+      "description": "遅れ日数を数えるための稼働日(既定は平日で祝日でない日。ブロック解除した土曜を含み、ブロックした日は含まない)の昇順の一覧。最も早い納期と計画期間の初日のうち早い方から、計画期間の最終日まで。available_days の日はすべて含む。アプリ層がカレンダーから作る。",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "common.schema.json#/$defs/date"
+      }
+    },
     "pricing": {
       "type": "object",
       "additionalProperties": false,
@@ -139,8 +148,7 @@
       "required": [
         "weights",
         "random_seed",
-        "max_iterations",
-        "time_limit_ms"
+        "max_iterations"
       ],
       "properties": {
         "weights": {
@@ -173,15 +181,9 @@
           "maximum": 4294967295
         },
         "max_iterations": {
-          "description": "改善の反復回数の上限。決定性はこの回数で打ち切ったときに保証する。",
+          "description": "改善の反復回数。エンジンは必ずこの回数(またはそれ以前に改善が止まった時点)で打ち切る。時間では打ち切らないので、同じ入力からは PC の速さによらず毎回同じ計画が出る(不変条件 4、オーナー確定 2026-12-06)。既定値は E2 が、v1.0 の上限の規模が一般的な事務用 PC で 60 秒以内に終わるように決める。",
           "type": "integer",
           "minimum": 0
-        },
-        "time_limit_ms": {
-          "description": "安全のための時間上限(既定 30000)。これで打ち切ったときは stats.stopped_by = time_limit になり、決定性は保証しない。",
-          "type": "integer",
-          "minimum": 1,
-          "maximum": 60000
         }
       }
     }

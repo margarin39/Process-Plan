@@ -70,6 +70,11 @@ def check_request(path: Path, req: dict) -> None:
     days = [d["date"] for d in req["available_days"]]
     if days != sorted(set(days)):
         fail(path, "available_days must be strictly ascending")
+    working = req["working_days"]
+    if working != sorted(set(working)):
+        fail(path, "working_days must be strictly ascending")
+    if not set(days) <= set(working):
+        fail(path, "every available day must be a working day")
 
 
 def check_lot(path: Path, lot: dict, c: dict) -> None:
@@ -136,6 +141,8 @@ def main() -> int:
         for s in res["schedule"]:
             if s["date"] not in slots or s["pour_index"] > slots[s["date"]]:
                 fail(ex / "tiny.plan_result.json", f"pour slot {s['date']}#{s['pour_index']} not available")
+        if res["violations"]:
+            fail(ex / "tiny.plan_result.json", "plan output must not have violations")
         o = res["evaluation"]["objective"]
         if o["total"] != o["unfilled"] + o["lateness"] + o["remainder"]:
             fail(ex / "tiny.plan_result.json", "objective.total != sum of parts")

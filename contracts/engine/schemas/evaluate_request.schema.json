@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://process-plan.local/contracts/engine/evaluate_request.schema.json",
   "title": "EvaluateRequest (`ppos-engine evaluate` の標準入力)",
-  "description": "利用者が手直しした計画(F5)を検証し、評価し直す。最適化はしない。出力は PlanResult(stats.iterations = 0)。不変条件 1・2 や稼働可能日に反する手直しは終了コード 2 のエラー(LOT_OUT_OF_RANGE など)で返し、アプリ層はその手直しを受け付けない。",
+  "description": "利用者がカレンダー上で手直しした計画(F5)を検証し、評価し直す。最適化はしない。出力は PlanResult(stats.stopped_by = not_optimized)。1回の湯入れが下限〜上限を外れる、使えない日・枠に置く、などは終了コード 0 のまま violations に列挙する(UI が印を付け、利用者がそのまま直せるように)。JSON の形が壊れている場合だけエラーを返す。",
   "type": "object",
   "additionalProperties": false,
   "required": [

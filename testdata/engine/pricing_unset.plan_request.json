@@ -1,5 +1,5 @@
 {
- "contract_version": "0.1.0",
+ "contract_version": "0.2.0",
  "request_id": "dummy-pricing_unset",
  "constraints": {
   "pour_capacity_g": 120000,
@@ -154,6 +154,13 @@
    "pour_count": 1
   }
  ],
+ "working_days": [
+  "2027-01-18",
+  "2027-01-19",
+  "2027-01-20",
+  "2027-01-21",
+  "2027-01-22"
+ ],
  "pricing": {
   "unit_price_yen_per_kg": null,
   "remelt_loss_rate": null
@@ -165,7 +172,6 @@
    "remainder": 1
   },
   "random_seed": 12345,
-  "max_iterations": 200000,
-  "time_limit_ms": 30000
+  "max_iterations": 200000
  }
 }

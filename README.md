@@ -38,7 +38,7 @@ UI (TypeScript, ブラウザ) ──アプリ API──▶ アプリ層 (Python 
 
 ## 契約
 
-[contracts/README.md](contracts/README.md) を見る。v0.1.0 は案で、12/9 に承認する予定。
+[contracts/README.md](contracts/README.md) を見る。エンジン API・アプリ API は v0.2.0(案)、スキーマは 0003 で、12/9 に承認する予定。
 
 ## 手元での確認
 

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://process-plan.local/contracts/engine/plan_result.schema.json",
   "title": "PlanResult (エンジン → アプリ層)",
-  "description": "`ppos-engine plan` と `ppos-engine schedule` の標準出力。決定性の比較では stats を除く。",
+  "description": "`ppos-engine plan` / `schedule` / `evaluate` の標準出力。同じ入力からは stats.elapsed_ms を除いて毎回同じ内容(バイト列としても同じ)を返す。",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -16,7 +16,8 @@
     "evaluation",
     "baseline",
     "difference",
-    "stats"
+    "stats",
+    "violations"
   ],
   "properties": {
     "contract_version": {
@@ -76,7 +77,7 @@
             "maximum": 1
           },
           "late_items": {
-            "description": "このロットで納期を過ぎる部品(不変条件 3: 遅れを隠さない)。遅れ日数 = date − due_date(暦日)。",
+            "description": "このロットで納期を過ぎる部品(不変条件 3: 遅れを隠さない)。遅れ日数 = 納期の翌日から湯入れの日までに含まれる稼働日(working_days)の数。",
             "type": "array",
             "items": {
               "type": "object",
@@ -163,7 +164,7 @@
             ]
           },
           "late_days": {
-            "description": "max(0, completion_date − due_date)。completion_date が null なら null。",
+            "description": "納期の翌日から completion_date までの稼働日(working_days)の数。納期内なら 0。completion_date が null なら null。",
             "type": [
               "integer",
               "null"
@@ -221,7 +222,7 @@
       }
     },
     "stats": {
-      "description": "実行の情報。決定性の比較からは除く。",
+      "description": "実行の情報。決定性の比較では elapsed_ms だけを除く。",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -242,9 +243,17 @@
           "enum": [
             "max_iterations",
             "converged",
-            "time_limit"
-          ]
+            "not_optimized"
+          ],
+          "description": "not_optimized は evaluate(最適化しない)"
         }
+      }
+    },
+    "violations": {
+      "description": "約束を守っていない箇所。plan と schedule では常に空。evaluate では手直しが範囲外などのとき列挙する(エラーにはしない)。空でない計画は確定できない。",
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/violation"
       }
     }
   }
