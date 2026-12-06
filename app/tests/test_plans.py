@@ -231,11 +231,11 @@ def _engine_stub(cfg, exit_code, payload):
 
 def test_engine_rejection_is_recorded(app, client, cfg, conn):
     setup_tiny(client)
-    app.engine = _engine_stub(cfg, 2, {"contract_version": "0.2.0", "request_id": None, "status": "error",
+    app.engine = _engine_stub(cfg, 2, {"contract_version": "0.3.0", "request_id": None, "status": "error",
                                        "error": {"code": "SCHEMA_VIOLATION", "message": "bad"}})
     s, e = client.post("/plans", {"period_from": "2027-01-04", "period_to": "2027-01-08"})
     assert s == 422 and e["error"]["code"] == "ENGINE_REJECTED" and e["error"]["engine_error"]["code"] == "SCHEMA_VIOLATION"
-    app.engine = _engine_stub(cfg, 3, {"contract_version": "0.2.0", "request_id": None, "status": "error",
+    app.engine = _engine_stub(cfg, 3, {"contract_version": "0.3.0", "request_id": None, "status": "error",
                                        "error": {"code": "NOT_IMPLEMENTED", "message": "plan is not implemented yet"}})
     s, e = client.post("/plans", {"period_from": "2027-01-04", "period_to": "2027-01-08"})
     assert s == 500 and e["error"]["code"] == "ENGINE_FAILED"

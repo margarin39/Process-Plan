@@ -51,6 +51,13 @@ struct Pricing {
     std::optional<double> remelt_loss_rate;
 };
 
+// 再計算で動かさない湯入れ(契約 v0.3.0 の fixed_pours)。確定済み・準備中の湯入れをアプリ層が渡す。
+struct FixedPour {
+    std::string date;
+    int pour_index = 1;
+    std::vector<std::pair<int, std::int64_t>> items;  // (order の添字, 個数)。入力の順
+};
+
 struct PlanRequest {
     std::string request_id;
     PourConstraints constraints{120000, 116400, 1};
@@ -62,6 +69,7 @@ struct PlanRequest {
     Weights weights;
     std::uint64_t random_seed = 0;
     std::int64_t max_iterations = 0;
+    std::vector<FixedPour> fixed_pours;
 
     int order_index(const std::string& order_id) const;  // 見つからなければ -1
 };
@@ -84,9 +92,14 @@ struct Slot {
 };
 
 std::vector<Slot> expand_slots(const PlanRequest& req);
+// 固定の湯入れが使っていない枠
+std::vector<Slot> free_slots(const PlanRequest& req);
+// 受注ごとの、固定の湯入れに入っていない個数(E1 が詰める数)
+std::vector<std::int64_t> unfixed_quantities(const PlanRequest& req);
 
 // PlanRequest を読む。pointer は request 全体の位置("" または "/request")。
-// 誤りは EngineError(SCHEMA_VIOLATION, DUPLICATE_ID, UNKNOWN_PART, PART_TOO_HEAVY, CONTRACT_VERSION_MISMATCH)。
+// 誤りは EngineError(SCHEMA_VIOLATION, DUPLICATE_ID, UNKNOWN_PART, PART_TOO_HEAVY, CONTRACT_VERSION_MISMATCH,
+// UNKNOWN_ORDER, INVALID_FIXED_POUR)。
 PlanRequest parse_plan_request(const json::Value& v, const std::string& pointer);
 
 // contract_version を確かめる

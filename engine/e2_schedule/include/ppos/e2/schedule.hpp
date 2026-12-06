@@ -18,7 +18,11 @@ struct Placement {
     int pour_index = 1;
     std::string lot_id;
     Lot lot;
+    bool fixed = false;  // fixed_pours から来た湯入れ(動かしていない)
 };
+
+// 固定の湯入れを足し、枠の昇順に並べ、lot_id を prefix + 連番(L0001 など)で振り直す
+void add_fixed_and_number(const PlanRequest& req, std::vector<Placement>& placements, char prefix);
 
 struct ScheduleResult {
     std::vector<Placement> placements;      // (date, pour_index) の昇順

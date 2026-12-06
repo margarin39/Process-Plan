@@ -4,7 +4,7 @@ target_link_libraries(ppos-engine-tests PRIVATE ppos_cli)
 get_filename_component(PPOS_REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
 target_compile_definitions(ppos-engine-tests PRIVATE PPOS_REPO_ROOT="${PPOS_REPO_ROOT}")
 
-foreach(t json rate late_days best_fill errors example_tiny example_out_of_range evaluate_violations)
+foreach(t json rate late_days best_fill errors example_tiny example_out_of_range evaluate_violations example_replan replan_large)
   add_test(NAME unit_${t} COMMAND ppos-engine-tests unit ${t})
 endforeach()
 

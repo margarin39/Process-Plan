@@ -186,6 +186,13 @@
           "minimum": 0
         }
       }
+    },
+    "fixed_pours": {
+      "description": "再計算で動かさない湯入れ(省略可、既定は空)。エンジンはこれらをそのまま計画に入れ、その枠には他のロットを置かず、残りの数量(quantity − 固定分)だけを組み合わせて割り付ける。orders[].quantity はまだ湯入れしていない数量(済んだ湯入れの分はアプリ層が引く)。",
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/fixed_pour"
+      }
     }
   }
 }
