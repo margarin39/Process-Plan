@@ -20,7 +20,8 @@ def test_dummy_roundtrip(conn, db_url, name):
     original = dummy.load_request(name)
     with conn.transaction():
         p = dummy.load_into(conn, original)
-    cfg = Config(database_url=db_url)
+    cfg = Config(database_url=db_url, random_seed=original["settings"]["random_seed"],
+                 max_iterations=original["settings"]["max_iterations"])
     inp = {"start": __import__("datetime").date.fromisoformat(p["period_from"]),
            "end": __import__("datetime").date.fromisoformat(p["period_to"]), "order_ids": None, "note": None}
     with conn.transaction():

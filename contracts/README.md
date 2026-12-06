@@ -6,8 +6,8 @@
 | 契約 | 場所 | 提供する側 → 使う側 | 版 | 状態 |
 |---|---|---|---|---|
 | エンジン API(E1→E2 のロット形式を含む) | [engine/](engine/README.md) | エンジン担当 → アプリ層担当 | 0.3.0 | 案(12/9 承認予定)。0.3.0: 再計算で固定する湯入れ(fixed_pours) |
-| アプリ API | [app-api/openapi.yaml](app-api/openapi.yaml) | アプリ層担当 → UI担当 | 0.2.1 | 案(12/9 承認予定)。0.2.1: 未割付の部品をドラッグで入れる(後方互換) |
-| スキーマ | [../db/schema.md](../db/schema.md)、[../db/migrations/](../db/migrations/) | DB管理担当 → アプリ層担当 | 0003 | 案(12/9 承認予定) |
+| アプリ API | [app-api/openapi.yaml](app-api/openapi.yaml) | アプリ層担当 → UI担当 | 0.3.0 | 案(12/9 承認予定)。0.2.1: 未割付の部品をドラッグで入れる(後方互換)。0.3.0: 再計算(replan)、湯入れの鍵 |
+| スキーマ | [../db/schema.md](../db/schema.md)、[../db/migrations/](../db/migrations/) | DB管理担当 → アプリ層担当 | 0004 | 案(12/9 承認予定)。0004: 再計算の記録と鍵、固定稼働日数 |
 | ダミーデータ | [../testdata/engine/](../testdata/engine/)(`tools/gen_dummy.py` が生成) | 共通 | — | 案 |
 
 ## 版の付け方

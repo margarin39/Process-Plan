@@ -11,7 +11,8 @@ import copy
 from .errors import ApiError
 from .validation import Validator
 
-KINDS = ("move_item", "move_pour", "swap_pours", "revert")
+KINDS = ("move_item", "move_pour", "swap_pours", "revert", "lock_pour", "unlock_pour")
+LOCK_KINDS = ("lock_pour", "unlock_pour")
 MAX_POUR_INDEX = 10
 
 
@@ -27,7 +28,7 @@ def parse_input(body) -> tuple[dict, list[dict]]:
     v = Validator(body, required=["kind", "reason"], allowed=["kind", "base_version", "reason", *KINDS])
     kind = v.string("kind")
     if kind is not None and kind not in KINDS:
-        v.add("kind", "move_item / move_pour / swap_pours / revert のどれかを指定してください")
+        v.add("kind", "move_item / move_pour / swap_pours / revert / lock_pour / unlock_pour のどれかを指定してください")
     base_version = v.integer("base_version", minimum=0)
     v.string("reason", min_len=0, max_len=2000, nullable=True)
     for k in KINDS:
@@ -69,6 +70,11 @@ def parse_input(body) -> tuple[dict, list[dict]]:
         s = v.sub("revert", required=["to_version"], allowed=["to_version"])
         if s:
             detail = {"to_version": s.integer("to_version", minimum=0)}
+    elif kind in LOCK_KINDS:
+        # 鍵: 再計算(replan)で動かさない湯入れの印。湯入れの中身と日は変えない
+        s = v.sub(kind, required=["lot_no"], allowed=["lot_no"])
+        if s:
+            detail = {"lot_no": s.string("lot_no", max_len=64)}
     v.done()
     return {"kind": kind, "base_version": base_version, "reason": body.get("reason"), "detail": detail}
 
