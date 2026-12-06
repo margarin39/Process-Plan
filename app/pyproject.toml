@@ -1,0 +1,20 @@
+[project]
+name = "ppos-app"
+version = "0.0.1"
+description = "ProcessPlanningOS アプリケーション層(ローカルサーバー)"
+requires-python = ">=3.12"
+dependencies = []  # Web フレームワークと DB ドライバはアプリ層担当が提案して決める(同梱できるもの)
+
+[project.optional-dependencies]
+dev = ["pytest==8.3.4"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

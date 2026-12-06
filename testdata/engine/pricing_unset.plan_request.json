@@ -1,0 +1,171 @@
+{
+ "contract_version": "0.1.0",
+ "request_id": "dummy-pricing_unset",
+ "constraints": {
+  "pour_capacity_g": 120000,
+  "min_fill_g": 116400,
+  "default_pours_per_day": 1
+ },
+ "parts": [
+  {
+   "part_id": "U0002",
+   "name": "部品U0002",
+   "weight_g": 8930
+  },
+  {
+   "part_id": "U0003",
+   "name": "部品U0003",
+   "weight_g": 730
+  },
+  {
+   "part_id": "U0004",
+   "name": "部品U0004",
+   "weight_g": 4130
+  },
+  {
+   "part_id": "U0007",
+   "name": "部品U0007",
+   "weight_g": 9970
+  },
+  {
+   "part_id": "U0010",
+   "name": "部品U0010",
+   "weight_g": 1980
+  },
+  {
+   "part_id": "U0013",
+   "name": "部品U0013",
+   "weight_g": 890
+  },
+  {
+   "part_id": "U0014",
+   "name": "部品U0014",
+   "weight_g": 6020
+  },
+  {
+   "part_id": "U0015",
+   "name": "部品U0015",
+   "weight_g": 650
+  },
+  {
+   "part_id": "U0016",
+   "name": "部品U0016",
+   "weight_g": 1010
+  },
+  {
+   "part_id": "U0020",
+   "name": "部品U0020",
+   "weight_g": 7460
+  }
+ ],
+ "orders": [
+  {
+   "order_id": "UO0001",
+   "part_id": "U0013",
+   "quantity": 68,
+   "due_date": "2027-01-21"
+  },
+  {
+   "order_id": "UO0002",
+   "part_id": "U0004",
+   "quantity": 19,
+   "due_date": "2027-01-19"
+  },
+  {
+   "order_id": "UO0003",
+   "part_id": "U0020",
+   "quantity": 9,
+   "due_date": "2027-01-19"
+  },
+  {
+   "order_id": "UO0004",
+   "part_id": "U0002",
+   "quantity": 4,
+   "due_date": "2027-01-21"
+  },
+  {
+   "order_id": "UO0005",
+   "part_id": "U0016",
+   "quantity": 71,
+   "due_date": "2027-01-21"
+  },
+  {
+   "order_id": "UO0006",
+   "part_id": "U0007",
+   "quantity": 5,
+   "due_date": "2027-01-19"
+  },
+  {
+   "order_id": "UO0007",
+   "part_id": "U0003",
+   "quantity": 66,
+   "due_date": "2027-01-19"
+  },
+  {
+   "order_id": "UO0008",
+   "part_id": "U0007",
+   "quantity": 2,
+   "due_date": "2027-01-22"
+  },
+  {
+   "order_id": "UO0009",
+   "part_id": "U0015",
+   "quantity": 93,
+   "due_date": "2027-01-22"
+  },
+  {
+   "order_id": "UO0010",
+   "part_id": "U0010",
+   "quantity": 25,
+   "due_date": "2027-01-22"
+  },
+  {
+   "order_id": "UO0011",
+   "part_id": "U0014",
+   "quantity": 4,
+   "due_date": "2027-01-22"
+  },
+  {
+   "order_id": "UO0012",
+   "part_id": "U0004",
+   "quantity": 12,
+   "due_date": "2027-01-20"
+  }
+ ],
+ "available_days": [
+  {
+   "date": "2027-01-18",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-19",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-20",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-21",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-22",
+   "pour_count": 1
+  }
+ ],
+ "pricing": {
+  "unit_price_yen_per_kg": null,
+  "remelt_loss_rate": null
+ },
+ "settings": {
+  "weights": {
+   "unfilled": 1000000,
+   "lateness": 1000,
+   "remainder": 1
+  },
+  "random_seed": 12345,
+  "max_iterations": 200000,
+  "time_limit_ms": 30000
+ }
+}

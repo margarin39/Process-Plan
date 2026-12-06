@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://process-plan.local/contracts/engine/evaluate_request.schema.json",
+  "title": "EvaluateRequest (`ppos-engine evaluate` の標準入力)",
+  "description": "利用者が手直しした計画(F5)を検証し、評価し直す。最適化はしない。出力は PlanResult(stats.iterations = 0)。不変条件 1・2 や稼働可能日に反する手直しは終了コード 2 のエラー(LOT_OUT_OF_RANGE など)で返し、アプリ層はその手直しを受け付けない。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "request",
+    "schedule"
+  ],
+  "properties": {
+    "contract_version": {
+      "$ref": "common.schema.json#/$defs/contract_version"
+    },
+    "request": {
+      "description": "元の計画を作ったときの PlanRequest(記録の写し)。",
+      "$ref": "plan_request.schema.json"
+    },
+    "schedule": {
+      "description": "手直し後の湯入れ。lot の total_g / remainder_g / earliest_due_date はエンジンが計算し直すので、入力では省略してよい。",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date",
+          "pour_index",
+          "lot_id",
+          "items"
+        ],
+        "properties": {
+          "date": {
+            "$ref": "common.schema.json#/$defs/date"
+          },
+          "pour_index": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
+          "lot_id": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "order_id",
+                "quantity"
+              ],
+              "properties": {
+                "order_id": {
+                  "$ref": "common.schema.json#/$defs/id"
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

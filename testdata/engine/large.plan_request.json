@@ -1,0 +1,3190 @@
+{
+ "contract_version": "0.1.0",
+ "request_id": "dummy-large",
+ "constraints": {
+  "pour_capacity_g": 120000,
+  "min_fill_g": 116400,
+  "default_pours_per_day": 1
+ },
+ "parts": [
+  {
+   "part_id": "L0001",
+   "name": "部品L0001",
+   "weight_g": 24070
+  },
+  {
+   "part_id": "L0004",
+   "name": "部品L0004",
+   "weight_g": 310
+  },
+  {
+   "part_id": "L0005",
+   "name": "部品L0005",
+   "weight_g": 13160
+  },
+  {
+   "part_id": "L0006",
+   "name": "部品L0006",
+   "weight_g": 7990
+  },
+  {
+   "part_id": "L0009",
+   "name": "部品L0009",
+   "weight_g": 4170
+  },
+  {
+   "part_id": "L0010",
+   "name": "部品L0010",
+   "weight_g": 4180
+  },
+  {
+   "part_id": "L0011",
+   "name": "部品L0011",
+   "weight_g": 3680
+  },
+  {
+   "part_id": "L0012",
+   "name": "部品L0012",
+   "weight_g": 440
+  },
+  {
+   "part_id": "L0014",
+   "name": "部品L0014",
+   "weight_g": 1440
+  },
+  {
+   "part_id": "L0017",
+   "name": "部品L0017",
+   "weight_g": 23280
+  },
+  {
+   "part_id": "L0018",
+   "name": "部品L0018",
+   "weight_g": 3060
+  },
+  {
+   "part_id": "L0021",
+   "name": "部品L0021",
+   "weight_g": 240
+  },
+  {
+   "part_id": "L0025",
+   "name": "部品L0025",
+   "weight_g": 1340
+  },
+  {
+   "part_id": "L0027",
+   "name": "部品L0027",
+   "weight_g": 2790
+  },
+  {
+   "part_id": "L0033",
+   "name": "部品L0033",
+   "weight_g": 2580
+  },
+  {
+   "part_id": "L0034",
+   "name": "部品L0034",
+   "weight_g": 29800
+  },
+  {
+   "part_id": "L0037",
+   "name": "部品L0037",
+   "weight_g": 17600
+  },
+  {
+   "part_id": "L0038",
+   "name": "部品L0038",
+   "weight_g": 10840
+  },
+  {
+   "part_id": "L0040",
+   "name": "部品L0040",
+   "weight_g": 18790
+  },
+  {
+   "part_id": "L0042",
+   "name": "部品L0042",
+   "weight_g": 10460
+  },
+  {
+   "part_id": "L0046",
+   "name": "部品L0046",
+   "weight_g": 450
+  },
+  {
+   "part_id": "L0047",
+   "name": "部品L0047",
+   "weight_g": 8750
+  },
+  {
+   "part_id": "L0049",
+   "name": "部品L0049",
+   "weight_g": 2020
+  },
+  {
+   "part_id": "L0051",
+   "name": "部品L0051",
+   "weight_g": 2330
+  },
+  {
+   "part_id": "L0052",
+   "name": "部品L0052",
+   "weight_g": 20580
+  },
+  {
+   "part_id": "L0053",
+   "name": "部品L0053",
+   "weight_g": 2460
+  },
+  {
+   "part_id": "L0054",
+   "name": "部品L0054",
+   "weight_g": 12900
+  },
+  {
+   "part_id": "L0055",
+   "name": "部品L0055",
+   "weight_g": 1180
+  },
+  {
+   "part_id": "L0057",
+   "name": "部品L0057",
+   "weight_g": 18150
+  },
+  {
+   "part_id": "L0060",
+   "name": "部品L0060",
+   "weight_g": 20130
+  },
+  {
+   "part_id": "L0065",
+   "name": "部品L0065",
+   "weight_g": 6660
+  },
+  {
+   "part_id": "L0066",
+   "name": "部品L0066",
+   "weight_g": 460
+  },
+  {
+   "part_id": "L0067",
+   "name": "部品L0067",
+   "weight_g": 18910
+  },
+  {
+   "part_id": "L0068",
+   "name": "部品L0068",
+   "weight_g": 770
+  },
+  {
+   "part_id": "L0069",
+   "name": "部品L0069",
+   "weight_g": 19240
+  },
+  {
+   "part_id": "L0072",
+   "name": "部品L0072",
+   "weight_g": 6880
+  },
+  {
+   "part_id": "L0074",
+   "name": "部品L0074",
+   "weight_g": 2680
+  },
+  {
+   "part_id": "L0078",
+   "name": "部品L0078",
+   "weight_g": 570
+  },
+  {
+   "part_id": "L0080",
+   "name": "部品L0080",
+   "weight_g": 21570
+  },
+  {
+   "part_id": "L0081",
+   "name": "部品L0081",
+   "weight_g": 4540
+  },
+  {
+   "part_id": "L0084",
+   "name": "部品L0084",
+   "weight_g": 7600
+  },
+  {
+   "part_id": "L0085",
+   "name": "部品L0085",
+   "weight_g": 18890
+  },
+  {
+   "part_id": "L0089",
+   "name": "部品L0089",
+   "weight_g": 5270
+  },
+  {
+   "part_id": "L0091",
+   "name": "部品L0091",
+   "weight_g": 620
+  },
+  {
+   "part_id": "L0094",
+   "name": "部品L0094",
+   "weight_g": 2740
+  },
+  {
+   "part_id": "L0095",
+   "name": "部品L0095",
+   "weight_g": 14430
+  },
+  {
+   "part_id": "L0096",
+   "name": "部品L0096",
+   "weight_g": 680
+  },
+  {
+   "part_id": "L0098",
+   "name": "部品L0098",
+   "weight_g": 16490
+  },
+  {
+   "part_id": "L0101",
+   "name": "部品L0101",
+   "weight_g": 230
+  },
+  {
+   "part_id": "L0102",
+   "name": "部品L0102",
+   "weight_g": 1230
+  },
+  {
+   "part_id": "L0105",
+   "name": "部品L0105",
+   "weight_g": 300
+  },
+  {
+   "part_id": "L0107",
+   "name": "部品L0107",
+   "weight_g": 230
+  },
+  {
+   "part_id": "L0108",
+   "name": "部品L0108",
+   "weight_g": 7730
+  },
+  {
+   "part_id": "L0110",
+   "name": "部品L0110",
+   "weight_g": 720
+  },
+  {
+   "part_id": "L0111",
+   "name": "部品L0111",
+   "weight_g": 11780
+  },
+  {
+   "part_id": "L0113",
+   "name": "部品L0113",
+   "weight_g": 500
+  },
+  {
+   "part_id": "L0114",
+   "name": "部品L0114",
+   "weight_g": 6390
+  },
+  {
+   "part_id": "L0115",
+   "name": "部品L0115",
+   "weight_g": 1380
+  },
+  {
+   "part_id": "L0117",
+   "name": "部品L0117",
+   "weight_g": 28530
+  },
+  {
+   "part_id": "L0118",
+   "name": "部品L0118",
+   "weight_g": 430
+  },
+  {
+   "part_id": "L0123",
+   "name": "部品L0123",
+   "weight_g": 350
+  },
+  {
+   "part_id": "L0124",
+   "name": "部品L0124",
+   "weight_g": 1080
+  },
+  {
+   "part_id": "L0125",
+   "name": "部品L0125",
+   "weight_g": 230
+  },
+  {
+   "part_id": "L0127",
+   "name": "部品L0127",
+   "weight_g": 9290
+  },
+  {
+   "part_id": "L0137",
+   "name": "部品L0137",
+   "weight_g": 330
+  },
+  {
+   "part_id": "L0138",
+   "name": "部品L0138",
+   "weight_g": 1890
+  },
+  {
+   "part_id": "L0139",
+   "name": "部品L0139",
+   "weight_g": 16020
+  },
+  {
+   "part_id": "L0142",
+   "name": "部品L0142",
+   "weight_g": 1430
+  },
+  {
+   "part_id": "L0143",
+   "name": "部品L0143",
+   "weight_g": 2640
+  },
+  {
+   "part_id": "L0144",
+   "name": "部品L0144",
+   "weight_g": 410
+  },
+  {
+   "part_id": "L0145",
+   "name": "部品L0145",
+   "weight_g": 24520
+  },
+  {
+   "part_id": "L0151",
+   "name": "部品L0151",
+   "weight_g": 400
+  },
+  {
+   "part_id": "L0152",
+   "name": "部品L0152",
+   "weight_g": 270
+  },
+  {
+   "part_id": "L0154",
+   "name": "部品L0154",
+   "weight_g": 450
+  },
+  {
+   "part_id": "L0156",
+   "name": "部品L0156",
+   "weight_g": 4820
+  },
+  {
+   "part_id": "L0157",
+   "name": "部品L0157",
+   "weight_g": 2550
+  },
+  {
+   "part_id": "L0158",
+   "name": "部品L0158",
+   "weight_g": 27610
+  },
+  {
+   "part_id": "L0159",
+   "name": "部品L0159",
+   "weight_g": 21570
+  },
+  {
+   "part_id": "L0161",
+   "name": "部品L0161",
+   "weight_g": 640
+  },
+  {
+   "part_id": "L0165",
+   "name": "部品L0165",
+   "weight_g": 4560
+  },
+  {
+   "part_id": "L0170",
+   "name": "部品L0170",
+   "weight_g": 2790
+  },
+  {
+   "part_id": "L0176",
+   "name": "部品L0176",
+   "weight_g": 670
+  },
+  {
+   "part_id": "L0179",
+   "name": "部品L0179",
+   "weight_g": 640
+  },
+  {
+   "part_id": "L0180",
+   "name": "部品L0180",
+   "weight_g": 590
+  },
+  {
+   "part_id": "L0186",
+   "name": "部品L0186",
+   "weight_g": 18780
+  },
+  {
+   "part_id": "L0187",
+   "name": "部品L0187",
+   "weight_g": 24940
+  },
+  {
+   "part_id": "L0194",
+   "name": "部品L0194",
+   "weight_g": 2780
+  },
+  {
+   "part_id": "L0195",
+   "name": "部品L0195",
+   "weight_g": 500
+  },
+  {
+   "part_id": "L0197",
+   "name": "部品L0197",
+   "weight_g": 11160
+  },
+  {
+   "part_id": "L0201",
+   "name": "部品L0201",
+   "weight_g": 4260
+  },
+  {
+   "part_id": "L0202",
+   "name": "部品L0202",
+   "weight_g": 850
+  },
+  {
+   "part_id": "L0209",
+   "name": "部品L0209",
+   "weight_g": 13500
+  },
+  {
+   "part_id": "L0212",
+   "name": "部品L0212",
+   "weight_g": 1920
+  },
+  {
+   "part_id": "L0214",
+   "name": "部品L0214",
+   "weight_g": 2280
+  },
+  {
+   "part_id": "L0217",
+   "name": "部品L0217",
+   "weight_g": 290
+  },
+  {
+   "part_id": "L0218",
+   "name": "部品L0218",
+   "weight_g": 830
+  },
+  {
+   "part_id": "L0221",
+   "name": "部品L0221",
+   "weight_g": 290
+  },
+  {
+   "part_id": "L0222",
+   "name": "部品L0222",
+   "weight_g": 8790
+  },
+  {
+   "part_id": "L0224",
+   "name": "部品L0224",
+   "weight_g": 3510
+  },
+  {
+   "part_id": "L0229",
+   "name": "部品L0229",
+   "weight_g": 370
+  },
+  {
+   "part_id": "L0230",
+   "name": "部品L0230",
+   "weight_g": 370
+  },
+  {
+   "part_id": "L0232",
+   "name": "部品L0232",
+   "weight_g": 14150
+  },
+  {
+   "part_id": "L0233",
+   "name": "部品L0233",
+   "weight_g": 4960
+  },
+  {
+   "part_id": "L0234",
+   "name": "部品L0234",
+   "weight_g": 24510
+  },
+  {
+   "part_id": "L0236",
+   "name": "部品L0236",
+   "weight_g": 230
+  },
+  {
+   "part_id": "L0239",
+   "name": "部品L0239",
+   "weight_g": 7510
+  },
+  {
+   "part_id": "L0240",
+   "name": "部品L0240",
+   "weight_g": 2420
+  },
+  {
+   "part_id": "L0241",
+   "name": "部品L0241",
+   "weight_g": 1200
+  },
+  {
+   "part_id": "L0243",
+   "name": "部品L0243",
+   "weight_g": 10940
+  },
+  {
+   "part_id": "L0244",
+   "name": "部品L0244",
+   "weight_g": 770
+  },
+  {
+   "part_id": "L0254",
+   "name": "部品L0254",
+   "weight_g": 730
+  },
+  {
+   "part_id": "L0255",
+   "name": "部品L0255",
+   "weight_g": 1700
+  },
+  {
+   "part_id": "L0258",
+   "name": "部品L0258",
+   "weight_g": 3770
+  },
+  {
+   "part_id": "L0259",
+   "name": "部品L0259",
+   "weight_g": 12040
+  },
+  {
+   "part_id": "L0263",
+   "name": "部品L0263",
+   "weight_g": 420
+  },
+  {
+   "part_id": "L0264",
+   "name": "部品L0264",
+   "weight_g": 1610
+  },
+  {
+   "part_id": "L0267",
+   "name": "部品L0267",
+   "weight_g": 17770
+  },
+  {
+   "part_id": "L0268",
+   "name": "部品L0268",
+   "weight_g": 28340
+  },
+  {
+   "part_id": "L0270",
+   "name": "部品L0270",
+   "weight_g": 380
+  },
+  {
+   "part_id": "L0271",
+   "name": "部品L0271",
+   "weight_g": 880
+  },
+  {
+   "part_id": "L0274",
+   "name": "部品L0274",
+   "weight_g": 6070
+  },
+  {
+   "part_id": "L0276",
+   "name": "部品L0276",
+   "weight_g": 2760
+  },
+  {
+   "part_id": "L0277",
+   "name": "部品L0277",
+   "weight_g": 350
+  },
+  {
+   "part_id": "L0278",
+   "name": "部品L0278",
+   "weight_g": 3010
+  },
+  {
+   "part_id": "L0279",
+   "name": "部品L0279",
+   "weight_g": 23340
+  },
+  {
+   "part_id": "L0280",
+   "name": "部品L0280",
+   "weight_g": 8820
+  },
+  {
+   "part_id": "L0281",
+   "name": "部品L0281",
+   "weight_g": 320
+  },
+  {
+   "part_id": "L0283",
+   "name": "部品L0283",
+   "weight_g": 7210
+  },
+  {
+   "part_id": "L0288",
+   "name": "部品L0288",
+   "weight_g": 1520
+  },
+  {
+   "part_id": "L0290",
+   "name": "部品L0290",
+   "weight_g": 10100
+  },
+  {
+   "part_id": "L0292",
+   "name": "部品L0292",
+   "weight_g": 410
+  },
+  {
+   "part_id": "L0293",
+   "name": "部品L0293",
+   "weight_g": 1820
+  },
+  {
+   "part_id": "L0297",
+   "name": "部品L0297",
+   "weight_g": 490
+  },
+  {
+   "part_id": "L0299",
+   "name": "部品L0299",
+   "weight_g": 2240
+  },
+  {
+   "part_id": "L0301",
+   "name": "部品L0301",
+   "weight_g": 7030
+  },
+  {
+   "part_id": "L0302",
+   "name": "部品L0302",
+   "weight_g": 21840
+  },
+  {
+   "part_id": "L0303",
+   "name": "部品L0303",
+   "weight_g": 6860
+  },
+  {
+   "part_id": "L0310",
+   "name": "部品L0310",
+   "weight_g": 14300
+  },
+  {
+   "part_id": "L0311",
+   "name": "部品L0311",
+   "weight_g": 620
+  },
+  {
+   "part_id": "L0316",
+   "name": "部品L0316",
+   "weight_g": 4810
+  },
+  {
+   "part_id": "L0318",
+   "name": "部品L0318",
+   "weight_g": 2050
+  },
+  {
+   "part_id": "L0319",
+   "name": "部品L0319",
+   "weight_g": 7070
+  },
+  {
+   "part_id": "L0321",
+   "name": "部品L0321",
+   "weight_g": 5200
+  },
+  {
+   "part_id": "L0324",
+   "name": "部品L0324",
+   "weight_g": 22570
+  },
+  {
+   "part_id": "L0325",
+   "name": "部品L0325",
+   "weight_g": 7730
+  },
+  {
+   "part_id": "L0326",
+   "name": "部品L0326",
+   "weight_g": 4180
+  },
+  {
+   "part_id": "L0329",
+   "name": "部品L0329",
+   "weight_g": 330
+  },
+  {
+   "part_id": "L0330",
+   "name": "部品L0330",
+   "weight_g": 11910
+  },
+  {
+   "part_id": "L0331",
+   "name": "部品L0331",
+   "weight_g": 9330
+  },
+  {
+   "part_id": "L0332",
+   "name": "部品L0332",
+   "weight_g": 540
+  },
+  {
+   "part_id": "L0333",
+   "name": "部品L0333",
+   "weight_g": 8330
+  },
+  {
+   "part_id": "L0334",
+   "name": "部品L0334",
+   "weight_g": 3770
+  },
+  {
+   "part_id": "L0338",
+   "name": "部品L0338",
+   "weight_g": 4300
+  },
+  {
+   "part_id": "L0341",
+   "name": "部品L0341",
+   "weight_g": 3410
+  },
+  {
+   "part_id": "L0342",
+   "name": "部品L0342",
+   "weight_g": 2080
+  },
+  {
+   "part_id": "L0343",
+   "name": "部品L0343",
+   "weight_g": 560
+  },
+  {
+   "part_id": "L0344",
+   "name": "部品L0344",
+   "weight_g": 25400
+  },
+  {
+   "part_id": "L0346",
+   "name": "部品L0346",
+   "weight_g": 200
+  },
+  {
+   "part_id": "L0348",
+   "name": "部品L0348",
+   "weight_g": 13270
+  },
+  {
+   "part_id": "L0349",
+   "name": "部品L0349",
+   "weight_g": 5420
+  },
+  {
+   "part_id": "L0356",
+   "name": "部品L0356",
+   "weight_g": 230
+  },
+  {
+   "part_id": "L0360",
+   "name": "部品L0360",
+   "weight_g": 8580
+  },
+  {
+   "part_id": "L0361",
+   "name": "部品L0361",
+   "weight_g": 10180
+  },
+  {
+   "part_id": "L0363",
+   "name": "部品L0363",
+   "weight_g": 5890
+  },
+  {
+   "part_id": "L0368",
+   "name": "部品L0368",
+   "weight_g": 1350
+  },
+  {
+   "part_id": "L0369",
+   "name": "部品L0369",
+   "weight_g": 2050
+  },
+  {
+   "part_id": "L0370",
+   "name": "部品L0370",
+   "weight_g": 880
+  },
+  {
+   "part_id": "L0373",
+   "name": "部品L0373",
+   "weight_g": 25420
+  },
+  {
+   "part_id": "L0375",
+   "name": "部品L0375",
+   "weight_g": 2960
+  },
+  {
+   "part_id": "L0376",
+   "name": "部品L0376",
+   "weight_g": 1360
+  },
+  {
+   "part_id": "L0377",
+   "name": "部品L0377",
+   "weight_g": 1840
+  },
+  {
+   "part_id": "L0378",
+   "name": "部品L0378",
+   "weight_g": 15680
+  },
+  {
+   "part_id": "L0382",
+   "name": "部品L0382",
+   "weight_g": 2970
+  },
+  {
+   "part_id": "L0383",
+   "name": "部品L0383",
+   "weight_g": 19570
+  },
+  {
+   "part_id": "L0386",
+   "name": "部品L0386",
+   "weight_g": 920
+  },
+  {
+   "part_id": "L0387",
+   "name": "部品L0387",
+   "weight_g": 5100
+  },
+  {
+   "part_id": "L0392",
+   "name": "部品L0392",
+   "weight_g": 320
+  },
+  {
+   "part_id": "L0395",
+   "name": "部品L0395",
+   "weight_g": 2850
+  },
+  {
+   "part_id": "L0396",
+   "name": "部品L0396",
+   "weight_g": 14220
+  },
+  {
+   "part_id": "L0397",
+   "name": "部品L0397",
+   "weight_g": 10900
+  },
+  {
+   "part_id": "L0401",
+   "name": "部品L0401",
+   "weight_g": 1980
+  },
+  {
+   "part_id": "L0402",
+   "name": "部品L0402",
+   "weight_g": 640
+  },
+  {
+   "part_id": "L0405",
+   "name": "部品L0405",
+   "weight_g": 350
+  },
+  {
+   "part_id": "L0408",
+   "name": "部品L0408",
+   "weight_g": 1240
+  },
+  {
+   "part_id": "L0410",
+   "name": "部品L0410",
+   "weight_g": 290
+  },
+  {
+   "part_id": "L0411",
+   "name": "部品L0411",
+   "weight_g": 1980
+  },
+  {
+   "part_id": "L0415",
+   "name": "部品L0415",
+   "weight_g": 17690
+  },
+  {
+   "part_id": "L0417",
+   "name": "部品L0417",
+   "weight_g": 1830
+  },
+  {
+   "part_id": "L0419",
+   "name": "部品L0419",
+   "weight_g": 21090
+  },
+  {
+   "part_id": "L0420",
+   "name": "部品L0420",
+   "weight_g": 1030
+  },
+  {
+   "part_id": "L0421",
+   "name": "部品L0421",
+   "weight_g": 330
+  },
+  {
+   "part_id": "L0423",
+   "name": "部品L0423",
+   "weight_g": 520
+  },
+  {
+   "part_id": "L0424",
+   "name": "部品L0424",
+   "weight_g": 5990
+  },
+  {
+   "part_id": "L0427",
+   "name": "部品L0427",
+   "weight_g": 10750
+  },
+  {
+   "part_id": "L0433",
+   "name": "部品L0433",
+   "weight_g": 1110
+  },
+  {
+   "part_id": "L0434",
+   "name": "部品L0434",
+   "weight_g": 16330
+  },
+  {
+   "part_id": "L0436",
+   "name": "部品L0436",
+   "weight_g": 2480
+  },
+  {
+   "part_id": "L0437",
+   "name": "部品L0437",
+   "weight_g": 6350
+  },
+  {
+   "part_id": "L0442",
+   "name": "部品L0442",
+   "weight_g": 21720
+  },
+  {
+   "part_id": "L0443",
+   "name": "部品L0443",
+   "weight_g": 8730
+  },
+  {
+   "part_id": "L0445",
+   "name": "部品L0445",
+   "weight_g": 860
+  },
+  {
+   "part_id": "L0449",
+   "name": "部品L0449",
+   "weight_g": 1450
+  },
+  {
+   "part_id": "L0454",
+   "name": "部品L0454",
+   "weight_g": 17600
+  },
+  {
+   "part_id": "L0456",
+   "name": "部品L0456",
+   "weight_g": 24630
+  },
+  {
+   "part_id": "L0459",
+   "name": "部品L0459",
+   "weight_g": 1160
+  },
+  {
+   "part_id": "L0460",
+   "name": "部品L0460",
+   "weight_g": 1210
+  },
+  {
+   "part_id": "L0461",
+   "name": "部品L0461",
+   "weight_g": 19860
+  },
+  {
+   "part_id": "L0465",
+   "name": "部品L0465",
+   "weight_g": 3030
+  },
+  {
+   "part_id": "L0469",
+   "name": "部品L0469",
+   "weight_g": 830
+  },
+  {
+   "part_id": "L0470",
+   "name": "部品L0470",
+   "weight_g": 4890
+  },
+  {
+   "part_id": "L0472",
+   "name": "部品L0472",
+   "weight_g": 980
+  },
+  {
+   "part_id": "L0473",
+   "name": "部品L0473",
+   "weight_g": 20720
+  },
+  {
+   "part_id": "L0475",
+   "name": "部品L0475",
+   "weight_g": 410
+  },
+  {
+   "part_id": "L0477",
+   "name": "部品L0477",
+   "weight_g": 700
+  },
+  {
+   "part_id": "L0480",
+   "name": "部品L0480",
+   "weight_g": 1110
+  },
+  {
+   "part_id": "L0481",
+   "name": "部品L0481",
+   "weight_g": 690
+  },
+  {
+   "part_id": "L0483",
+   "name": "部品L0483",
+   "weight_g": 4260
+  },
+  {
+   "part_id": "L0485",
+   "name": "部品L0485",
+   "weight_g": 1290
+  },
+  {
+   "part_id": "L0488",
+   "name": "部品L0488",
+   "weight_g": 410
+  },
+  {
+   "part_id": "L0490",
+   "name": "部品L0490",
+   "weight_g": 1720
+  },
+  {
+   "part_id": "L0493",
+   "name": "部品L0493",
+   "weight_g": 2750
+  },
+  {
+   "part_id": "L0495",
+   "name": "部品L0495",
+   "weight_g": 1090
+  },
+  {
+   "part_id": "L0496",
+   "name": "部品L0496",
+   "weight_g": 9390
+  },
+  {
+   "part_id": "L0497",
+   "name": "部品L0497",
+   "weight_g": 4260
+  },
+  {
+   "part_id": "L0499",
+   "name": "部品L0499",
+   "weight_g": 29600
+  }
+ ],
+ "orders": [
+  {
+   "order_id": "LO0001",
+   "part_id": "L0243",
+   "quantity": 2,
+   "due_date": "2027-03-26"
+  },
+  {
+   "order_id": "LO0002",
+   "part_id": "L0279",
+   "quantity": 1,
+   "due_date": "2027-03-05"
+  },
+  {
+   "order_id": "LO0003",
+   "part_id": "L0302",
+   "quantity": 1,
+   "due_date": "2027-03-11"
+  },
+  {
+   "order_id": "LO0004",
+   "part_id": "L0254",
+   "quantity": 51,
+   "due_date": "2027-03-24"
+  },
+  {
+   "order_id": "LO0005",
+   "part_id": "L0233",
+   "quantity": 2,
+   "due_date": "2027-02-18"
+  },
+  {
+   "order_id": "LO0006",
+   "part_id": "L0232",
+   "quantity": 1,
+   "due_date": "2027-01-28"
+  },
+  {
+   "order_id": "LO0007",
+   "part_id": "L0303",
+   "quantity": 2,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0008",
+   "part_id": "L0349",
+   "quantity": 4,
+   "due_date": "2027-02-02"
+  },
+  {
+   "order_id": "LO0009",
+   "part_id": "L0202",
+   "quantity": 19,
+   "due_date": "2027-03-19"
+  },
+  {
+   "order_id": "LO0010",
+   "part_id": "L0005",
+   "quantity": 1,
+   "due_date": "2027-03-11"
+  },
+  {
+   "order_id": "LO0011",
+   "part_id": "L0113",
+   "quantity": 24,
+   "due_date": "2027-02-01"
+  },
+  {
+   "order_id": "LO0012",
+   "part_id": "L0343",
+   "quantity": 66,
+   "due_date": "2027-02-15"
+  },
+  {
+   "order_id": "LO0013",
+   "part_id": "L0420",
+   "quantity": 26,
+   "due_date": "2027-01-25"
+  },
+  {
+   "order_id": "LO0014",
+   "part_id": "L0461",
+   "quantity": 1,
+   "due_date": "2027-01-26"
+  },
+  {
+   "order_id": "LO0015",
+   "part_id": "L0072",
+   "quantity": 3,
+   "due_date": "2027-01-29"
+  },
+  {
+   "order_id": "LO0016",
+   "part_id": "L0258",
+   "quantity": 6,
+   "due_date": "2027-01-25"
+  },
+  {
+   "order_id": "LO0017",
+   "part_id": "L0280",
+   "quantity": 4,
+   "due_date": "2027-03-24"
+  },
+  {
+   "order_id": "LO0018",
+   "part_id": "L0268",
+   "quantity": 1,
+   "due_date": "2027-03-02"
+  },
+  {
+   "order_id": "LO0019",
+   "part_id": "L0123",
+   "quantity": 31,
+   "due_date": "2027-02-26"
+  },
+  {
+   "order_id": "LO0020",
+   "part_id": "L0068",
+   "quantity": 30,
+   "due_date": "2027-02-08"
+  },
+  {
+   "order_id": "LO0021",
+   "part_id": "L0239",
+   "quantity": 2,
+   "due_date": "2027-01-25"
+  },
+  {
+   "order_id": "LO0022",
+   "part_id": "L0111",
+   "quantity": 2,
+   "due_date": "2027-02-15"
+  },
+  {
+   "order_id": "LO0023",
+   "part_id": "L0332",
+   "quantity": 61,
+   "due_date": "2027-03-30"
+  },
+  {
+   "order_id": "LO0024",
+   "part_id": "L0368",
+   "quantity": 17,
+   "due_date": "2027-03-18"
+  },
+  {
+   "order_id": "LO0025",
+   "part_id": "L0346",
+   "quantity": 58,
+   "due_date": "2027-01-28"
+  },
+  {
+   "order_id": "LO0026",
+   "part_id": "L0419",
+   "quantity": 1,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0027",
+   "part_id": "L0089",
+   "quantity": 3,
+   "due_date": "2027-02-10"
+  },
+  {
+   "order_id": "LO0028",
+   "part_id": "L0221",
+   "quantity": 38,
+   "due_date": "2027-01-29"
+  },
+  {
+   "order_id": "LO0029",
+   "part_id": "L0161",
+   "quantity": 49,
+   "due_date": "2027-03-23"
+  },
+  {
+   "order_id": "LO0030",
+   "part_id": "L0288",
+   "quantity": 6,
+   "due_date": "2027-02-09"
+  },
+  {
+   "order_id": "LO0031",
+   "part_id": "L0271",
+   "quantity": 34,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0032",
+   "part_id": "L0118",
+   "quantity": 46,
+   "due_date": "2027-01-29"
+  },
+  {
+   "order_id": "LO0033",
+   "part_id": "L0281",
+   "quantity": 84,
+   "due_date": "2027-01-22"
+  },
+  {
+   "order_id": "LO0034",
+   "part_id": "L0283",
+   "quantity": 4,
+   "due_date": "2027-02-04"
+  },
+  {
+   "order_id": "LO0035",
+   "part_id": "L0201",
+   "quantity": 6,
+   "due_date": "2027-03-10"
+  },
+  {
+   "order_id": "LO0036",
+   "part_id": "L0321",
+   "quantity": 1,
+   "due_date": "2027-02-08"
+  },
+  {
+   "order_id": "LO0037",
+   "part_id": "L0370",
+   "quantity": 24,
+   "due_date": "2027-01-25"
+  },
+  {
+   "order_id": "LO0038",
+   "part_id": "L0396",
+   "quantity": 2,
+   "due_date": "2027-02-05"
+  },
+  {
+   "order_id": "LO0039",
+   "part_id": "L0074",
+   "quantity": 9,
+   "due_date": "2027-01-22"
+  },
+  {
+   "order_id": "LO0040",
+   "part_id": "L0101",
+   "quantity": 162,
+   "due_date": "2027-01-29"
+  },
+  {
+   "order_id": "LO0041",
+   "part_id": "L0356",
+   "quantity": 102,
+   "due_date": "2027-02-03"
+  },
+  {
+   "order_id": "LO0042",
+   "part_id": "L0490",
+   "quantity": 5,
+   "due_date": "2027-03-12"
+  },
+  {
+   "order_id": "LO0043",
+   "part_id": "L0445",
+   "quantity": 24,
+   "due_date": "2027-02-10"
+  },
+  {
+   "order_id": "LO0044",
+   "part_id": "L0107",
+   "quantity": 50,
+   "due_date": "2027-02-15"
+  },
+  {
+   "order_id": "LO0045",
+   "part_id": "L0420",
+   "quantity": 15,
+   "due_date": "2027-03-30"
+  },
+  {
+   "order_id": "LO0046",
+   "part_id": "L0292",
+   "quantity": 21,
+   "due_date": "2027-03-29"
+  },
+  {
+   "order_id": "LO0047",
+   "part_id": "L0342",
+   "quantity": 14,
+   "due_date": "2027-02-24"
+  },
+  {
+   "order_id": "LO0048",
+   "part_id": "L0338",
+   "quantity": 8,
+   "due_date": "2027-03-09"
+  },
+  {
+   "order_id": "LO0049",
+   "part_id": "L0376",
+   "quantity": 11,
+   "due_date": "2027-03-30"
+  },
+  {
+   "order_id": "LO0050",
+   "part_id": "L0110",
+   "quantity": 27,
+   "due_date": "2027-02-08"
+  },
+  {
+   "order_id": "LO0051",
+   "part_id": "L0373",
+   "quantity": 1,
+   "due_date": "2027-03-02"
+  },
+  {
+   "order_id": "LO0052",
+   "part_id": "L0473",
+   "quantity": 2,
+   "due_date": "2027-02-22"
+  },
+  {
+   "order_id": "LO0053",
+   "part_id": "L0066",
+   "quantity": 61,
+   "due_date": "2027-03-19"
+  },
+  {
+   "order_id": "LO0054",
+   "part_id": "L0230",
+   "quantity": 90,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0055",
+   "part_id": "L0197",
+   "quantity": 2,
+   "due_date": "2027-02-08"
+  },
+  {
+   "order_id": "LO0056",
+   "part_id": "L0098",
+   "quantity": 1,
+   "due_date": "2027-02-24"
+  },
+  {
+   "order_id": "LO0057",
+   "part_id": "L0387",
+   "quantity": 4,
+   "due_date": "2027-03-04"
+  },
+  {
+   "order_id": "LO0058",
+   "part_id": "L0159",
+   "quantity": 1,
+   "due_date": "2027-02-17"
+  },
+  {
+   "order_id": "LO0059",
+   "part_id": "L0321",
+   "quantity": 6,
+   "due_date": "2027-02-04"
+  },
+  {
+   "order_id": "LO0060",
+   "part_id": "L0316",
+   "quantity": 6,
+   "due_date": "2027-03-04"
+  },
+  {
+   "order_id": "LO0061",
+   "part_id": "L0066",
+   "quantity": 60,
+   "due_date": "2027-02-12"
+  },
+  {
+   "order_id": "LO0062",
+   "part_id": "L0107",
+   "quantity": 101,
+   "due_date": "2027-03-24"
+  },
+  {
+   "order_id": "LO0063",
+   "part_id": "L0051",
+   "quantity": 3,
+   "due_date": "2027-03-26"
+  },
+  {
+   "order_id": "LO0064",
+   "part_id": "L0102",
+   "quantity": 30,
+   "due_date": "2027-01-25"
+  },
+  {
+   "order_id": "LO0065",
+   "part_id": "L0274",
+   "quantity": 2,
+   "due_date": "2027-03-16"
+  },
+  {
+   "order_id": "LO0066",
+   "part_id": "L0176",
+   "quantity": 48,
+   "due_date": "2027-01-26"
+  },
+  {
+   "order_id": "LO0067",
+   "part_id": "L0241",
+   "quantity": 27,
+   "due_date": "2027-01-21"
+  },
+  {
+   "order_id": "LO0068",
+   "part_id": "L0297",
+   "quantity": 50,
+   "due_date": "2027-02-04"
+  },
+  {
+   "order_id": "LO0069",
+   "part_id": "L0084",
+   "quantity": 3,
+   "due_date": "2027-02-17"
+  },
+  {
+   "order_id": "LO0070",
+   "part_id": "L0034",
+   "quantity": 1,
+   "due_date": "2027-02-24"
+  },
+  {
+   "order_id": "LO0071",
+   "part_id": "L0143",
+   "quantity": 10,
+   "due_date": "2027-02-26"
+  },
+  {
+   "order_id": "LO0072",
+   "part_id": "L0411",
+   "quantity": 16,
+   "due_date": "2027-02-05"
+  },
+  {
+   "order_id": "LO0073",
+   "part_id": "L0290",
+   "quantity": 2,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0074",
+   "part_id": "L0475",
+   "quantity": 33,
+   "due_date": "2027-03-08"
+  },
+  {
+   "order_id": "LO0075",
+   "part_id": "L0473",
+   "quantity": 2,
+   "due_date": "2027-03-05"
+  },
+  {
+   "order_id": "LO0076",
+   "part_id": "L0360",
+   "quantity": 2,
+   "due_date": "2027-02-19"
+  },
+  {
+   "order_id": "LO0077",
+   "part_id": "L0330",
+   "quantity": 1,
+   "due_date": "2027-01-25"
+  },
+  {
+   "order_id": "LO0078",
+   "part_id": "L0341",
+   "quantity": 4,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0079",
+   "part_id": "L0375",
+   "quantity": 6,
+   "due_date": "2027-02-22"
+  },
+  {
+   "order_id": "LO0080",
+   "part_id": "L0497",
+   "quantity": 5,
+   "due_date": "2027-02-18"
+  },
+  {
+   "order_id": "LO0081",
+   "part_id": "L0493",
+   "quantity": 7,
+   "due_date": "2027-02-04"
+  },
+  {
+   "order_id": "LO0082",
+   "part_id": "L0115",
+   "quantity": 6,
+   "due_date": "2027-03-02"
+  },
+  {
+   "order_id": "LO0083",
+   "part_id": "L0454",
+   "quantity": 1,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0084",
+   "part_id": "L0346",
+   "quantity": 34,
+   "due_date": "2027-02-18"
+  },
+  {
+   "order_id": "LO0085",
+   "part_id": "L0221",
+   "quantity": 65,
+   "due_date": "2027-03-01"
+  },
+  {
+   "order_id": "LO0086",
+   "part_id": "L0052",
+   "quantity": 1,
+   "due_date": "2027-02-16"
+  },
+  {
+   "order_id": "LO0087",
+   "part_id": "L0483",
+   "quantity": 7,
+   "due_date": "2027-03-04"
+  },
+  {
+   "order_id": "LO0088",
+   "part_id": "L0361",
+   "quantity": 2,
+   "due_date": "2027-03-15"
+  },
+  {
+   "order_id": "LO0089",
+   "part_id": "L0144",
+   "quantity": 18,
+   "due_date": "2027-02-25"
+  },
+  {
+   "order_id": "LO0090",
+   "part_id": "L0067",
+   "quantity": 1,
+   "due_date": "2027-02-04"
+  },
+  {
+   "order_id": "LO0091",
+   "part_id": "L0124",
+   "quantity": 21,
+   "due_date": "2027-03-08"
+  },
+  {
+   "order_id": "LO0092",
+   "part_id": "L0331",
+   "quantity": 2,
+   "due_date": "2027-03-18"
+  },
+  {
+   "order_id": "LO0093",
+   "part_id": "L0329",
+   "quantity": 72,
+   "due_date": "2027-01-27"
+  },
+  {
+   "order_id": "LO0094",
+   "part_id": "L0344",
+   "quantity": 1,
+   "due_date": "2027-03-15"
+  },
+  {
+   "order_id": "LO0095",
+   "part_id": "L0018",
+   "quantity": 5,
+   "due_date": "2027-03-10"
+  },
+  {
+   "order_id": "LO0096",
+   "part_id": "L0243",
+   "quantity": 1,
+   "due_date": "2027-03-03"
+  },
+  {
+   "order_id": "LO0097",
+   "part_id": "L0392",
+   "quantity": 53,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0098",
+   "part_id": "L0311",
+   "quantity": 29,
+   "due_date": "2027-03-08"
+  },
+  {
+   "order_id": "LO0099",
+   "part_id": "L0179",
+   "quantity": 28,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0100",
+   "part_id": "L0326",
+   "quantity": 4,
+   "due_date": "2027-02-25"
+  },
+  {
+   "order_id": "LO0101",
+   "part_id": "L0145",
+   "quantity": 1,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0102",
+   "part_id": "L0014",
+   "quantity": 6,
+   "due_date": "2027-02-22"
+  },
+  {
+   "order_id": "LO0103",
+   "part_id": "L0325",
+   "quantity": 1,
+   "due_date": "2027-03-11"
+  },
+  {
+   "order_id": "LO0104",
+   "part_id": "L0274",
+   "quantity": 5,
+   "due_date": "2027-03-26"
+  },
+  {
+   "order_id": "LO0105",
+   "part_id": "L0040",
+   "quantity": 1,
+   "due_date": "2027-03-01"
+  },
+  {
+   "order_id": "LO0106",
+   "part_id": "L0395",
+   "quantity": 7,
+   "due_date": "2027-02-19"
+  },
+  {
+   "order_id": "LO0107",
+   "part_id": "L0405",
+   "quantity": 35,
+   "due_date": "2027-03-08"
+  },
+  {
+   "order_id": "LO0108",
+   "part_id": "L0009",
+   "quantity": 6,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0109",
+   "part_id": "L0424",
+   "quantity": 3,
+   "due_date": "2027-02-02"
+  },
+  {
+   "order_id": "LO0110",
+   "part_id": "L0011",
+   "quantity": 9,
+   "due_date": "2027-01-22"
+  },
+  {
+   "order_id": "LO0111",
+   "part_id": "L0127",
+   "quantity": 3,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0112",
+   "part_id": "L0113",
+   "quantity": 38,
+   "due_date": "2027-03-30"
+  },
+  {
+   "order_id": "LO0113",
+   "part_id": "L0057",
+   "quantity": 2,
+   "due_date": "2027-03-30"
+  },
+  {
+   "order_id": "LO0114",
+   "part_id": "L0125",
+   "quantity": 60,
+   "due_date": "2027-02-03"
+  },
+  {
+   "order_id": "LO0115",
+   "part_id": "L0004",
+   "quantity": 90,
+   "due_date": "2027-01-26"
+  },
+  {
+   "order_id": "LO0116",
+   "part_id": "L0437",
+   "quantity": 2,
+   "due_date": "2027-03-10"
+  },
+  {
+   "order_id": "LO0117",
+   "part_id": "L0027",
+   "quantity": 8,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0118",
+   "part_id": "L0472",
+   "quantity": 19,
+   "due_date": "2027-03-30"
+  },
+  {
+   "order_id": "LO0119",
+   "part_id": "L0065",
+   "quantity": 2,
+   "due_date": "2027-01-29"
+  },
+  {
+   "order_id": "LO0120",
+   "part_id": "L0377",
+   "quantity": 10,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0121",
+   "part_id": "L0293",
+   "quantity": 7,
+   "due_date": "2027-03-23"
+  },
+  {
+   "order_id": "LO0122",
+   "part_id": "L0485",
+   "quantity": 16,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0123",
+   "part_id": "L0410",
+   "quantity": 115,
+   "due_date": "2027-02-24"
+  },
+  {
+   "order_id": "LO0124",
+   "part_id": "L0254",
+   "quantity": 34,
+   "due_date": "2027-01-29"
+  },
+  {
+   "order_id": "LO0125",
+   "part_id": "L0180",
+   "quantity": 19,
+   "due_date": "2027-02-08"
+  },
+  {
+   "order_id": "LO0126",
+   "part_id": "L0096",
+   "quantity": 54,
+   "due_date": "2027-03-09"
+  },
+  {
+   "order_id": "LO0127",
+   "part_id": "L0292",
+   "quantity": 64,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0128",
+   "part_id": "L0241",
+   "quantity": 17,
+   "due_date": "2027-02-22"
+  },
+  {
+   "order_id": "LO0129",
+   "part_id": "L0138",
+   "quantity": 16,
+   "due_date": "2027-02-16"
+  },
+  {
+   "order_id": "LO0130",
+   "part_id": "L0324",
+   "quantity": 2,
+   "due_date": "2027-03-23"
+  },
+  {
+   "order_id": "LO0131",
+   "part_id": "L0319",
+   "quantity": 5,
+   "due_date": "2027-02-22"
+  },
+  {
+   "order_id": "LO0132",
+   "part_id": "L0477",
+   "quantity": 46,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0133",
+   "part_id": "L0281",
+   "quantity": 67,
+   "due_date": "2027-02-08"
+  },
+  {
+   "order_id": "LO0134",
+   "part_id": "L0139",
+   "quantity": 1,
+   "due_date": "2027-03-15"
+  },
+  {
+   "order_id": "LO0135",
+   "part_id": "L0187",
+   "quantity": 1,
+   "due_date": "2027-03-08"
+  },
+  {
+   "order_id": "LO0136",
+   "part_id": "L0465",
+   "quantity": 9,
+   "due_date": "2027-03-03"
+  },
+  {
+   "order_id": "LO0137",
+   "part_id": "L0274",
+   "quantity": 2,
+   "due_date": "2027-02-10"
+  },
+  {
+   "order_id": "LO0138",
+   "part_id": "L0480",
+   "quantity": 27,
+   "due_date": "2027-02-19"
+  },
+  {
+   "order_id": "LO0139",
+   "part_id": "L0259",
+   "quantity": 2,
+   "due_date": "2027-02-08"
+  },
+  {
+   "order_id": "LO0140",
+   "part_id": "L0497",
+   "quantity": 6,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0141",
+   "part_id": "L0060",
+   "quantity": 1,
+   "due_date": "2027-02-24"
+  },
+  {
+   "order_id": "LO0142",
+   "part_id": "L0267",
+   "quantity": 1,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0143",
+   "part_id": "L0496",
+   "quantity": 3,
+   "due_date": "2027-02-24"
+  },
+  {
+   "order_id": "LO0144",
+   "part_id": "L0483",
+   "quantity": 7,
+   "due_date": "2027-03-12"
+  },
+  {
+   "order_id": "LO0145",
+   "part_id": "L0186",
+   "quantity": 2,
+   "due_date": "2027-03-03"
+  },
+  {
+   "order_id": "LO0146",
+   "part_id": "L0085",
+   "quantity": 1,
+   "due_date": "2027-03-11"
+  },
+  {
+   "order_id": "LO0147",
+   "part_id": "L0333",
+   "quantity": 1,
+   "due_date": "2027-02-24"
+  },
+  {
+   "order_id": "LO0148",
+   "part_id": "L0363",
+   "quantity": 6,
+   "due_date": "2027-03-23"
+  },
+  {
+   "order_id": "LO0149",
+   "part_id": "L0209",
+   "quantity": 1,
+   "due_date": "2027-02-12"
+  },
+  {
+   "order_id": "LO0150",
+   "part_id": "L0470",
+   "quantity": 4,
+   "due_date": "2027-03-10"
+  },
+  {
+   "order_id": "LO0151",
+   "part_id": "L0402",
+   "quantity": 57,
+   "due_date": "2027-02-09"
+  },
+  {
+   "order_id": "LO0152",
+   "part_id": "L0161",
+   "quantity": 42,
+   "due_date": "2027-02-18"
+  },
+  {
+   "order_id": "LO0153",
+   "part_id": "L0021",
+   "quantity": 54,
+   "due_date": "2027-01-27"
+  },
+  {
+   "order_id": "LO0154",
+   "part_id": "L0006",
+   "quantity": 4,
+   "due_date": "2027-02-16"
+  },
+  {
+   "order_id": "LO0155",
+   "part_id": "L0310",
+   "quantity": 1,
+   "due_date": "2027-02-19"
+  },
+  {
+   "order_id": "LO0156",
+   "part_id": "L0383",
+   "quantity": 2,
+   "due_date": "2027-02-15"
+  },
+  {
+   "order_id": "LO0157",
+   "part_id": "L0042",
+   "quantity": 2,
+   "due_date": "2027-02-25"
+  },
+  {
+   "order_id": "LO0158",
+   "part_id": "L0318",
+   "quantity": 17,
+   "due_date": "2027-02-24"
+  },
+  {
+   "order_id": "LO0159",
+   "part_id": "L0049",
+   "quantity": 12,
+   "due_date": "2027-02-16"
+  },
+  {
+   "order_id": "LO0160",
+   "part_id": "L0156",
+   "quantity": 5,
+   "due_date": "2027-03-15"
+  },
+  {
+   "order_id": "LO0161",
+   "part_id": "L0027",
+   "quantity": 2,
+   "due_date": "2027-02-19"
+  },
+  {
+   "order_id": "LO0162",
+   "part_id": "L0334",
+   "quantity": 9,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0163",
+   "part_id": "L0449",
+   "quantity": 15,
+   "due_date": "2027-03-30"
+  },
+  {
+   "order_id": "LO0164",
+   "part_id": "L0105",
+   "quantity": 45,
+   "due_date": "2027-03-08"
+  },
+  {
+   "order_id": "LO0165",
+   "part_id": "L0085",
+   "quantity": 1,
+   "due_date": "2027-03-18"
+  },
+  {
+   "order_id": "LO0166",
+   "part_id": "L0201",
+   "quantity": 6,
+   "due_date": "2027-03-16"
+  },
+  {
+   "order_id": "LO0167",
+   "part_id": "L0239",
+   "quantity": 4,
+   "due_date": "2027-01-27"
+  },
+  {
+   "order_id": "LO0168",
+   "part_id": "L0110",
+   "quantity": 34,
+   "due_date": "2027-02-05"
+  },
+  {
+   "order_id": "LO0169",
+   "part_id": "L0433",
+   "quantity": 16,
+   "due_date": "2027-03-19"
+  },
+  {
+   "order_id": "LO0170",
+   "part_id": "L0459",
+   "quantity": 12,
+   "due_date": "2027-03-23"
+  },
+  {
+   "order_id": "LO0171",
+   "part_id": "L0370",
+   "quantity": 29,
+   "due_date": "2027-02-04"
+  },
+  {
+   "order_id": "LO0172",
+   "part_id": "L0240",
+   "quantity": 6,
+   "due_date": "2027-03-26"
+  },
+  {
+   "order_id": "LO0173",
+   "part_id": "L0301",
+   "quantity": 2,
+   "due_date": "2027-03-26"
+  },
+  {
+   "order_id": "LO0174",
+   "part_id": "L0001",
+   "quantity": 1,
+   "due_date": "2027-02-25"
+  },
+  {
+   "order_id": "LO0175",
+   "part_id": "L0186",
+   "quantity": 1,
+   "due_date": "2027-03-11"
+  },
+  {
+   "order_id": "LO0176",
+   "part_id": "L0373",
+   "quantity": 1,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0177",
+   "part_id": "L0433",
+   "quantity": 19,
+   "due_date": "2027-01-21"
+  },
+  {
+   "order_id": "LO0178",
+   "part_id": "L0376",
+   "quantity": 8,
+   "due_date": "2027-02-04"
+  },
+  {
+   "order_id": "LO0179",
+   "part_id": "L0361",
+   "quantity": 1,
+   "due_date": "2027-03-08"
+  },
+  {
+   "order_id": "LO0180",
+   "part_id": "L0234",
+   "quantity": 1,
+   "due_date": "2027-02-03"
+  },
+  {
+   "order_id": "LO0181",
+   "part_id": "L0095",
+   "quantity": 1,
+   "due_date": "2027-03-08"
+  },
+  {
+   "order_id": "LO0182",
+   "part_id": "L0012",
+   "quantity": 16,
+   "due_date": "2027-03-26"
+  },
+  {
+   "order_id": "LO0183",
+   "part_id": "L0157",
+   "quantity": 3,
+   "due_date": "2027-02-17"
+  },
+  {
+   "order_id": "LO0184",
+   "part_id": "L0195",
+   "quantity": 21,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0185",
+   "part_id": "L0091",
+   "quantity": 18,
+   "due_date": "2027-03-26"
+  },
+  {
+   "order_id": "LO0186",
+   "part_id": "L0395",
+   "quantity": 7,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0187",
+   "part_id": "L0033",
+   "quantity": 6,
+   "due_date": "2027-03-26"
+  },
+  {
+   "order_id": "LO0188",
+   "part_id": "L0276",
+   "quantity": 3,
+   "due_date": "2027-03-23"
+  },
+  {
+   "order_id": "LO0189",
+   "part_id": "L0270",
+   "quantity": 75,
+   "due_date": "2027-02-10"
+  },
+  {
+   "order_id": "LO0190",
+   "part_id": "L0469",
+   "quantity": 9,
+   "due_date": "2027-03-29"
+  },
+  {
+   "order_id": "LO0191",
+   "part_id": "L0107",
+   "quantity": 39,
+   "due_date": "2027-03-30"
+  },
+  {
+   "order_id": "LO0192",
+   "part_id": "L0096",
+   "quantity": 36,
+   "due_date": "2027-02-25"
+  },
+  {
+   "order_id": "LO0193",
+   "part_id": "L0102",
+   "quantity": 27,
+   "due_date": "2027-03-12"
+  },
+  {
+   "order_id": "LO0194",
+   "part_id": "L0236",
+   "quantity": 134,
+   "due_date": "2027-02-01"
+  },
+  {
+   "order_id": "LO0195",
+   "part_id": "L0117",
+   "quantity": 1,
+   "due_date": "2027-02-16"
+  },
+  {
+   "order_id": "LO0196",
+   "part_id": "L0158",
+   "quantity": 1,
+   "due_date": "2027-03-10"
+  },
+  {
+   "order_id": "LO0197",
+   "part_id": "L0436",
+   "quantity": 5,
+   "due_date": "2027-03-23"
+  },
+  {
+   "order_id": "LO0198",
+   "part_id": "L0114",
+   "quantity": 1,
+   "due_date": "2027-01-28"
+  },
+  {
+   "order_id": "LO0199",
+   "part_id": "L0054",
+   "quantity": 1,
+   "due_date": "2027-01-26"
+  },
+  {
+   "order_id": "LO0200",
+   "part_id": "L0415",
+   "quantity": 2,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0201",
+   "part_id": "L0488",
+   "quantity": 70,
+   "due_date": "2027-01-29"
+  },
+  {
+   "order_id": "LO0202",
+   "part_id": "L0068",
+   "quantity": 47,
+   "due_date": "2027-03-16"
+  },
+  {
+   "order_id": "LO0203",
+   "part_id": "L0101",
+   "quantity": 70,
+   "due_date": "2027-03-17"
+  },
+  {
+   "order_id": "LO0204",
+   "part_id": "L0386",
+   "quantity": 8,
+   "due_date": "2027-03-09"
+  },
+  {
+   "order_id": "LO0205",
+   "part_id": "L0369",
+   "quantity": 4,
+   "due_date": "2027-03-03"
+  },
+  {
+   "order_id": "LO0206",
+   "part_id": "L0025",
+   "quantity": 8,
+   "due_date": "2027-03-16"
+  },
+  {
+   "order_id": "LO0207",
+   "part_id": "L0214",
+   "quantity": 12,
+   "due_date": "2027-02-25"
+  },
+  {
+   "order_id": "LO0208",
+   "part_id": "L0152",
+   "quantity": 58,
+   "due_date": "2027-03-29"
+  },
+  {
+   "order_id": "LO0209",
+   "part_id": "L0078",
+   "quantity": 64,
+   "due_date": "2027-01-28"
+  },
+  {
+   "order_id": "LO0210",
+   "part_id": "L0421",
+   "quantity": 28,
+   "due_date": "2027-01-29"
+  },
+  {
+   "order_id": "LO0211",
+   "part_id": "L0456",
+   "quantity": 1,
+   "due_date": "2027-02-01"
+  },
+  {
+   "order_id": "LO0212",
+   "part_id": "L0154",
+   "quantity": 68,
+   "due_date": "2027-03-11"
+  },
+  {
+   "order_id": "LO0213",
+   "part_id": "L0473",
+   "quantity": 1,
+   "due_date": "2027-01-27"
+  },
+  {
+   "order_id": "LO0214",
+   "part_id": "L0477",
+   "quantity": 20,
+   "due_date": "2027-03-16"
+  },
+  {
+   "order_id": "LO0215",
+   "part_id": "L0382",
+   "quantity": 5,
+   "due_date": "2027-02-15"
+  },
+  {
+   "order_id": "LO0216",
+   "part_id": "L0047",
+   "quantity": 4,
+   "due_date": "2027-03-11"
+  },
+  {
+   "order_id": "LO0217",
+   "part_id": "L0108",
+   "quantity": 2,
+   "due_date": "2027-03-10"
+  },
+  {
+   "order_id": "LO0218",
+   "part_id": "L0427",
+   "quantity": 3,
+   "due_date": "2027-02-22"
+  },
+  {
+   "order_id": "LO0219",
+   "part_id": "L0255",
+   "quantity": 16,
+   "due_date": "2027-02-16"
+  },
+  {
+   "order_id": "LO0220",
+   "part_id": "L0095",
+   "quantity": 2,
+   "due_date": "2027-01-28"
+  },
+  {
+   "order_id": "LO0221",
+   "part_id": "L0442",
+   "quantity": 1,
+   "due_date": "2027-03-12"
+  },
+  {
+   "order_id": "LO0222",
+   "part_id": "L0194",
+   "quantity": 4,
+   "due_date": "2027-03-18"
+  },
+  {
+   "order_id": "LO0223",
+   "part_id": "L0378",
+   "quantity": 1,
+   "due_date": "2027-02-09"
+  },
+  {
+   "order_id": "LO0224",
+   "part_id": "L0277",
+   "quantity": 81,
+   "due_date": "2027-01-29"
+  },
+  {
+   "order_id": "LO0225",
+   "part_id": "L0264",
+   "quantity": 20,
+   "due_date": "2027-03-15"
+  },
+  {
+   "order_id": "LO0226",
+   "part_id": "L0091",
+   "quantity": 21,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0227",
+   "part_id": "L0346",
+   "quantity": 142,
+   "due_date": "2027-03-02"
+  },
+  {
+   "order_id": "LO0228",
+   "part_id": "L0161",
+   "quantity": 17,
+   "due_date": "2027-02-05"
+  },
+  {
+   "order_id": "LO0229",
+   "part_id": "L0348",
+   "quantity": 2,
+   "due_date": "2027-02-19"
+  },
+  {
+   "order_id": "LO0230",
+   "part_id": "L0055",
+   "quantity": 14,
+   "due_date": "2027-01-25"
+  },
+  {
+   "order_id": "LO0231",
+   "part_id": "L0055",
+   "quantity": 16,
+   "due_date": "2027-03-04"
+  },
+  {
+   "order_id": "LO0232",
+   "part_id": "L0383",
+   "quantity": 2,
+   "due_date": "2027-02-16"
+  },
+  {
+   "order_id": "LO0233",
+   "part_id": "L0124",
+   "quantity": 16,
+   "due_date": "2027-02-05"
+  },
+  {
+   "order_id": "LO0234",
+   "part_id": "L0072",
+   "quantity": 2,
+   "due_date": "2027-01-29"
+  },
+  {
+   "order_id": "LO0235",
+   "part_id": "L0373",
+   "quantity": 1,
+   "due_date": "2027-02-02"
+  },
+  {
+   "order_id": "LO0236",
+   "part_id": "L0078",
+   "quantity": 65,
+   "due_date": "2027-03-10"
+  },
+  {
+   "order_id": "LO0237",
+   "part_id": "L0392",
+   "quantity": 62,
+   "due_date": "2027-01-21"
+  },
+  {
+   "order_id": "LO0238",
+   "part_id": "L0217",
+   "quantity": 23,
+   "due_date": "2027-01-27"
+  },
+  {
+   "order_id": "LO0239",
+   "part_id": "L0017",
+   "quantity": 1,
+   "due_date": "2027-01-20"
+  },
+  {
+   "order_id": "LO0240",
+   "part_id": "L0408",
+   "quantity": 27,
+   "due_date": "2027-03-23"
+  },
+  {
+   "order_id": "LO0241",
+   "part_id": "L0434",
+   "quantity": 1,
+   "due_date": "2027-02-09"
+  },
+  {
+   "order_id": "LO0242",
+   "part_id": "L0137",
+   "quantity": 96,
+   "due_date": "2027-03-04"
+  },
+  {
+   "order_id": "LO0243",
+   "part_id": "L0495",
+   "quantity": 21,
+   "due_date": "2027-03-23"
+  },
+  {
+   "order_id": "LO0244",
+   "part_id": "L0159",
+   "quantity": 1,
+   "due_date": "2027-02-26"
+  },
+  {
+   "order_id": "LO0245",
+   "part_id": "L0443",
+   "quantity": 4,
+   "due_date": "2027-03-18"
+  },
+  {
+   "order_id": "LO0246",
+   "part_id": "L0202",
+   "quantity": 14,
+   "due_date": "2027-03-23"
+  },
+  {
+   "order_id": "LO0247",
+   "part_id": "L0151",
+   "quantity": 77,
+   "due_date": "2027-02-24"
+  },
+  {
+   "order_id": "LO0248",
+   "part_id": "L0218",
+   "quantity": 29,
+   "due_date": "2027-02-12"
+  },
+  {
+   "order_id": "LO0249",
+   "part_id": "L0037",
+   "quantity": 1,
+   "due_date": "2027-02-08"
+  },
+  {
+   "order_id": "LO0250",
+   "part_id": "L0212",
+   "quantity": 18,
+   "due_date": "2027-02-24"
+  },
+  {
+   "order_id": "LO0251",
+   "part_id": "L0046",
+   "quantity": 76,
+   "due_date": "2027-03-25"
+  },
+  {
+   "order_id": "LO0252",
+   "part_id": "L0278",
+   "quantity": 7,
+   "due_date": "2027-03-09"
+  },
+  {
+   "order_id": "LO0253",
+   "part_id": "L0081",
+   "quantity": 8,
+   "due_date": "2027-02-17"
+  },
+  {
+   "order_id": "LO0254",
+   "part_id": "L0055",
+   "quantity": 25,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0255",
+   "part_id": "L0222",
+   "quantity": 1,
+   "due_date": "2027-03-01"
+  },
+  {
+   "order_id": "LO0256",
+   "part_id": "L0098",
+   "quantity": 1,
+   "due_date": "2027-03-29"
+  },
+  {
+   "order_id": "LO0257",
+   "part_id": "L0084",
+   "quantity": 4,
+   "due_date": "2027-02-12"
+  },
+  {
+   "order_id": "LO0258",
+   "part_id": "L0234",
+   "quantity": 1,
+   "due_date": "2027-03-01"
+  },
+  {
+   "order_id": "LO0259",
+   "part_id": "L0378",
+   "quantity": 1,
+   "due_date": "2027-02-03"
+  },
+  {
+   "order_id": "LO0260",
+   "part_id": "L0460",
+   "quantity": 26,
+   "due_date": "2027-01-22"
+  },
+  {
+   "order_id": "LO0261",
+   "part_id": "L0288",
+   "quantity": 5,
+   "due_date": "2027-02-18"
+  },
+  {
+   "order_id": "LO0262",
+   "part_id": "L0392",
+   "quantity": 50,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0263",
+   "part_id": "L0373",
+   "quantity": 1,
+   "due_date": "2027-02-04"
+  },
+  {
+   "order_id": "LO0264",
+   "part_id": "L0443",
+   "quantity": 4,
+   "due_date": "2027-03-04"
+  },
+  {
+   "order_id": "LO0265",
+   "part_id": "L0423",
+   "quantity": 26,
+   "due_date": "2027-03-29"
+  },
+  {
+   "order_id": "LO0266",
+   "part_id": "L0283",
+   "quantity": 2,
+   "due_date": "2027-02-08"
+  },
+  {
+   "order_id": "LO0267",
+   "part_id": "L0014",
+   "quantity": 18,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0268",
+   "part_id": "L0263",
+   "quantity": 83,
+   "due_date": "2027-01-25"
+  },
+  {
+   "order_id": "LO0269",
+   "part_id": "L0401",
+   "quantity": 11,
+   "due_date": "2027-03-03"
+  },
+  {
+   "order_id": "LO0270",
+   "part_id": "L0481",
+   "quantity": 23,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0271",
+   "part_id": "L0331",
+   "quantity": 1,
+   "due_date": "2027-02-15"
+  },
+  {
+   "order_id": "LO0272",
+   "part_id": "L0229",
+   "quantity": 22,
+   "due_date": "2027-02-17"
+  },
+  {
+   "order_id": "LO0273",
+   "part_id": "L0499",
+   "quantity": 1,
+   "due_date": "2027-02-09"
+  },
+  {
+   "order_id": "LO0274",
+   "part_id": "L0258",
+   "quantity": 9,
+   "due_date": "2027-01-25"
+  },
+  {
+   "order_id": "LO0275",
+   "part_id": "L0165",
+   "quantity": 2,
+   "due_date": "2027-03-10"
+  },
+  {
+   "order_id": "LO0276",
+   "part_id": "L0094",
+   "quantity": 7,
+   "due_date": "2027-03-11"
+  },
+  {
+   "order_id": "LO0277",
+   "part_id": "L0069",
+   "quantity": 1,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0278",
+   "part_id": "L0038",
+   "quantity": 2,
+   "due_date": "2027-02-02"
+  },
+  {
+   "order_id": "LO0279",
+   "part_id": "L0405",
+   "quantity": 24,
+   "due_date": "2027-03-29"
+  },
+  {
+   "order_id": "LO0280",
+   "part_id": "L0034",
+   "quantity": 1,
+   "due_date": "2027-03-04"
+  },
+  {
+   "order_id": "LO0281",
+   "part_id": "L0011",
+   "quantity": 2,
+   "due_date": "2027-02-04"
+  },
+  {
+   "order_id": "LO0282",
+   "part_id": "L0349",
+   "quantity": 5,
+   "due_date": "2027-03-17"
+  },
+  {
+   "order_id": "LO0283",
+   "part_id": "L0244",
+   "quantity": 26,
+   "due_date": "2027-03-11"
+  },
+  {
+   "order_id": "LO0284",
+   "part_id": "L0397",
+   "quantity": 2,
+   "due_date": "2027-03-05"
+  },
+  {
+   "order_id": "LO0285",
+   "part_id": "L0053",
+   "quantity": 13,
+   "due_date": "2027-01-26"
+  },
+  {
+   "order_id": "LO0286",
+   "part_id": "L0012",
+   "quantity": 66,
+   "due_date": "2027-03-25"
+  },
+  {
+   "order_id": "LO0287",
+   "part_id": "L0395",
+   "quantity": 11,
+   "due_date": "2027-03-02"
+  },
+  {
+   "order_id": "LO0288",
+   "part_id": "L0080",
+   "quantity": 1,
+   "due_date": "2027-02-08"
+  },
+  {
+   "order_id": "LO0289",
+   "part_id": "L0010",
+   "quantity": 6,
+   "due_date": "2027-01-21"
+  },
+  {
+   "order_id": "LO0290",
+   "part_id": "L0180",
+   "quantity": 58,
+   "due_date": "2027-01-28"
+  },
+  {
+   "order_id": "LO0291",
+   "part_id": "L0341",
+   "quantity": 10,
+   "due_date": "2027-03-09"
+  },
+  {
+   "order_id": "LO0292",
+   "part_id": "L0096",
+   "quantity": 28,
+   "due_date": "2027-02-05"
+  },
+  {
+   "order_id": "LO0293",
+   "part_id": "L0454",
+   "quantity": 1,
+   "due_date": "2027-03-08"
+  },
+  {
+   "order_id": "LO0294",
+   "part_id": "L0224",
+   "quantity": 7,
+   "due_date": "2027-01-22"
+  },
+  {
+   "order_id": "LO0295",
+   "part_id": "L0142",
+   "quantity": 7,
+   "due_date": "2027-03-05"
+  },
+  {
+   "order_id": "LO0296",
+   "part_id": "L0025",
+   "quantity": 10,
+   "due_date": "2027-03-11"
+  },
+  {
+   "order_id": "LO0297",
+   "part_id": "L0349",
+   "quantity": 6,
+   "due_date": "2027-03-09"
+  },
+  {
+   "order_id": "LO0298",
+   "part_id": "L0417",
+   "quantity": 4,
+   "due_date": "2027-03-31"
+  },
+  {
+   "order_id": "LO0299",
+   "part_id": "L0299",
+   "quantity": 6,
+   "due_date": "2027-02-05"
+  },
+  {
+   "order_id": "LO0300",
+   "part_id": "L0170",
+   "quantity": 10,
+   "due_date": "2027-03-26"
+  }
+ ],
+ "available_days": [
+  {
+   "date": "2027-01-04",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-05",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-06",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-07",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-08",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-12",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-13",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-14",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-15",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-18",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-19",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-20",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-21",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-22",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-25",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-26",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-27",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-28",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-01-29",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-02-01",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-02-02",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-02-03",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-02-04",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-02-05",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-02-08",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-02-09",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-02-10",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-02-12",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-02-15",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-02-16",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-02-17",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-02-18",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-02-19",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-02-22",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-02-24",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-02-25",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-02-26",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-03-01",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-03-02",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-03-03",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-03-04",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-03-05",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-03-08",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-03-09",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-03-10",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-03-11",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-03-12",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-03-15",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-03-16",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-03-17",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-03-18",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-03-19",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-03-23",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-03-24",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-03-25",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-03-26",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-03-29",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-03-30",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-03-31",
+   "pour_count": 1
+  }
+ ],
+ "pricing": {
+  "unit_price_yen_per_kg": 400,
+  "remelt_loss_rate": 0.05
+ },
+ "settings": {
+  "weights": {
+   "unfilled": 1000000,
+   "lateness": 1000,
+   "remainder": 1
+  },
+  "random_seed": 12345,
+  "max_iterations": 200000,
+  "time_limit_ms": 30000
+ }
+}

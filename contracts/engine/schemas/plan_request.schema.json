@@ -1,0 +1,189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://process-plan.local/contracts/engine/plan_request.schema.json",
+  "title": "PlanRequest (アプリ層 → エンジン)",
+  "description": "`ppos-engine plan` と `ppos-engine lots` の標準入力。アプリ層が DB から読んで組み立てる。エンジンは DB を知らない。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "request_id",
+    "constraints",
+    "parts",
+    "orders",
+    "available_days",
+    "pricing",
+    "settings"
+  ],
+  "properties": {
+    "contract_version": {
+      "$ref": "common.schema.json#/$defs/contract_version"
+    },
+    "request_id": {
+      "description": "アプリ層が採番する計画作成の ID(記録の plan_run と対応)。",
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "constraints": {
+      "$ref": "common.schema.json#/$defs/constraints"
+    },
+    "parts": {
+      "description": "部品マスタの写し。この計画で使う部品だけでよい。part_id は一意。",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "part_id",
+          "weight_g"
+        ],
+        "properties": {
+          "part_id": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "name": {
+            "description": "表示用。計算には使わない。",
+            "type": "string",
+            "maxLength": 200
+          },
+          "weight_g": {
+            "description": "部品1個あたりのアルミ使用量(g)。利用者入力。1 以上 constraints.pour_capacity_g 以下(超えるとエラー PART_TOO_HEAVY)。",
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "orders": {
+      "description": "受注明細。order_id は一意。v1.0 の上限は 500 行。",
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "order_id",
+          "part_id",
+          "quantity",
+          "due_date"
+        ],
+        "properties": {
+          "order_id": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "part_id": {
+            "$ref": "common.schema.json#/$defs/id"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "due_date": {
+            "$ref": "common.schema.json#/$defs/date"
+          }
+        }
+      }
+    },
+    "available_days": {
+      "description": "湯入れできる日(稼働日でブロックされていない日)と、その日の湯入れ回数。date の昇順・重複なし。土日祝・ブロックの判定はアプリ層が済ませる。",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "date",
+          "pour_count"
+        ],
+        "properties": {
+          "date": {
+            "$ref": "common.schema.json#/$defs/date"
+          },
+          "pour_count": {
+            "description": "その日の湯入れ回数(通常は constraints.default_pours_per_day)",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          }
+        }
+      }
+    },
+    "pricing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit_price_yen_per_kg",
+        "remelt_loss_rate"
+      ],
+      "properties": {
+        "unit_price_yen_per_kg": {
+          "description": "アルミの購入単価(円/kg、仮に1つの値)。未設定なら null。",
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "remelt_loss_rate": {
+          "description": "再溶解の損失率(0〜1)。アプリ層が設定値(既定 0.05)を渡す。null なら損失額を出さない。",
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "weights",
+        "random_seed",
+        "max_iterations",
+        "time_limit_ms"
+      ],
+      "properties": {
+        "weights": {
+          "description": "目的関数の重み(整数)。既定は unfilled 1000000 ≫ lateness 1000 ≫ remainder 1。優先順位 未充足 > 遅れ > 余り はオーナー確定(2026-12-05)。",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "unfilled",
+            "lateness",
+            "remainder"
+          ],
+          "properties": {
+            "unfilled": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "lateness": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "remainder": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "random_seed": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "max_iterations": {
+          "description": "改善の反復回数の上限。決定性はこの回数で打ち切ったときに保証する。",
+          "type": "integer",
+          "minimum": 0
+        },
+        "time_limit_ms": {
+          "description": "安全のための時間上限(既定 30000)。これで打ち切ったときは stats.stopped_by = time_limit になり、決定性は保証しない。",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60000
+        }
+      }
+    }
+  }
+}

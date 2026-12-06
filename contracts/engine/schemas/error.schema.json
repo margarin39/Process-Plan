@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://process-plan.local/contracts/engine/error.schema.json",
+  "title": "EngineError",
+  "description": "エンジンが失敗したときの標準出力。終了コードは 2(入力の誤り)または 3(内部エラー)。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract_version",
+    "request_id",
+    "status",
+    "error"
+  ],
+  "properties": {
+    "contract_version": {
+      "$ref": "common.schema.json#/$defs/contract_version"
+    },
+    "request_id": {
+      "description": "読めなかったときは null",
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/id"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "status": {
+      "const": "error"
+    },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "enum": [
+            "INVALID_JSON",
+            "SCHEMA_VIOLATION",
+            "CONTRACT_VERSION_MISMATCH",
+            "DUPLICATE_ID",
+            "UNKNOWN_PART",
+            "UNKNOWN_ORDER",
+            "PART_TOO_HEAVY",
+            "LOT_OUT_OF_RANGE",
+            "DAY_NOT_AVAILABLE",
+            "DUPLICATE_DAY",
+            "QUANTITY_MISMATCH",
+            "UNKNOWN_COMMAND",
+            "NOT_IMPLEMENTED",
+            "INTERNAL"
+          ]
+        },
+        "message": {
+          "description": "開発者向けの説明(英語可)。画面の文言はアプリ層/UI が code から作る。",
+          "type": "string"
+        },
+        "details": {
+          "description": "問題の箇所(JSON Pointer など)",
+          "type": "object"
+        }
+      }
+    }
+  }
+}

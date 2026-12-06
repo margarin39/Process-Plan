@@ -1,0 +1,289 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://process-plan.local/contracts/engine/common.schema.json",
+  "title": "ProcessPlanningOS engine contract: shared definitions",
+  "$comment": "単位: 重量はすべて整数のグラム(g)。日付は ISO 8601 の暦日(YYYY-MM-DD、時刻なし、タイムゾーンなし)。金額は円。",
+  "$defs": {
+    "contract_version": {
+      "description": "エンジン API 契約の版。後方互換のない変更でメジャーを上げる(1.0.0 未満の間はマイナー)。",
+      "const": "0.1.0"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9._-]+$"
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "format": "date"
+    },
+    "grams": {
+      "description": "重量(g)。0 以上の整数。",
+      "type": "integer",
+      "minimum": 0
+    },
+    "yen_or_null": {
+      "description": "金額(円、整数、四捨五入)。単価や損失率が未設定のときは null(0 で埋めない)。",
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "constraints": {
+      "description": "湯入れの条件。工場ごとの設定値(DB の plant_settings)をアプリ層が渡す。既定は 120kg、余り許容 3%、1日1回。不変条件 1 は「1回の合計が min_fill_g 以上 pour_capacity_g 以下」と読む。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pour_capacity_g",
+        "min_fill_g",
+        "default_pours_per_day"
+      ],
+      "properties": {
+        "pour_capacity_g": {
+          "description": "1回の湯入れの上限(既定 120000 = 120kg)",
+          "type": "integer",
+          "minimum": 1000,
+          "maximum": 10000000
+        },
+        "min_fill_g": {
+          "description": "1回の湯入れの下限。アプリ層が pour_capacity_g × (1 − 余り許容率) を g 未満切り上げで計算して渡す(既定 116400 = 116.4kg)。pour_capacity_g 以下。",
+          "type": "integer",
+          "minimum": 1
+        },
+        "default_pours_per_day": {
+          "description": "1日の湯入れ回数の既定(既定 1)。日ごとの回数は available_days[].pour_count。",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        }
+      }
+    },
+    "lot_item": {
+      "description": "ロットに入る、ある受注の部品の個数。1つの受注は複数のロットに分かれてよい。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "order_id",
+        "part_id",
+        "quantity",
+        "weight_g"
+      ],
+      "properties": {
+        "order_id": {
+          "$ref": "#/$defs/id"
+        },
+        "part_id": {
+          "$ref": "#/$defs/id"
+        },
+        "quantity": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "weight_g": {
+          "description": "quantity × 部品1個の重量",
+          "$ref": "#/$defs/grams"
+        }
+      }
+    },
+    "lot": {
+      "description": "湯入れ1回分の部品の組み合わせ。total_g は constraints.min_fill_g 以上 pour_capacity_g 以下(不変条件 1。エンジンが検査する)。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lot_id",
+        "items",
+        "total_g",
+        "remainder_g",
+        "earliest_due_date"
+      ],
+      "properties": {
+        "lot_id": {
+          "$ref": "#/$defs/id"
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/lot_item"
+          }
+        },
+        "total_g": {
+          "$ref": "#/$defs/grams"
+        },
+        "remainder_g": {
+          "description": "pour_capacity_g − total_g",
+          "$ref": "#/$defs/grams"
+        },
+        "earliest_due_date": {
+          "$ref": "#/$defs/date"
+        }
+      }
+    },
+    "unassigned_item": {
+      "description": "計画に入らなかった部品(不変条件 2: 数量を消さずに明示する)。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "order_id",
+        "part_id",
+        "quantity",
+        "weight_g",
+        "reason"
+      ],
+      "properties": {
+        "order_id": {
+          "$ref": "#/$defs/id"
+        },
+        "part_id": {
+          "$ref": "#/$defs/id"
+        },
+        "quantity": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "weight_g": {
+          "$ref": "#/$defs/grams"
+        },
+        "reason": {
+          "description": "CANNOT_FILL: min_fill_g〜pour_capacity_g に収まる組み合わせが作れない(未充足)。NO_AVAILABLE_DAY: 湯入れの枠が足りない。",
+          "enum": [
+            "CANNOT_FILL",
+            "NO_AVAILABLE_DAY"
+          ]
+        }
+      }
+    },
+    "money": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "remelt_amount_yen",
+        "loss_amount_yen"
+      ],
+      "properties": {
+        "remelt_amount_yen": {
+          "description": "余り kg × 購入単価。単価未設定なら null。",
+          "$ref": "#/$defs/yen_or_null"
+        },
+        "loss_amount_yen": {
+          "description": "余り kg × 購入単価 × 再溶解の損失率。どちらか未設定なら null。",
+          "$ref": "#/$defs/yen_or_null"
+        }
+      }
+    },
+    "objective": {
+      "description": "目的関数の内訳。すべて整数。total = unfilled + lateness + remainder。優先順位は 未充足 ≫ 遅れ ≫ 余り(オーナー確定 2026-12-05)。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unfilled",
+        "lateness",
+        "remainder",
+        "total"
+      ],
+      "properties": {
+        "unfilled": {
+          "description": "weights.unfilled × 未割り当ての重量 g",
+          "type": "integer",
+          "minimum": 0
+        },
+        "lateness": {
+          "description": "weights.lateness × Σ(遅れ日数 × その部品の重量 g)",
+          "type": "integer",
+          "minimum": 0
+        },
+        "remainder": {
+          "description": "weights.remainder × 余り g の合計",
+          "type": "integer",
+          "minimum": 0
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "evaluation": {
+      "description": "計画の評価(F4, F9)。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pour_count",
+        "total_metal_g",
+        "total_remainder_g",
+        "remainder_rate",
+        "unassigned_g",
+        "late_order_count",
+        "total_late_days",
+        "max_late_days",
+        "objective",
+        "money"
+      ],
+      "properties": {
+        "pour_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total_metal_g": {
+          "description": "全ロットの total_g の合計",
+          "$ref": "#/$defs/grams"
+        },
+        "total_remainder_g": {
+          "$ref": "#/$defs/grams"
+        },
+        "remainder_rate": {
+          "description": "total_remainder_g ÷ (pour_count × pour_capacity_g)。小数 6 桁に丸める。湯入れ 0 回なら null。",
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "unassigned_g": {
+          "$ref": "#/$defs/grams"
+        },
+        "late_order_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total_late_days": {
+          "description": "受注ごとの late_days の合計",
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_late_days": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "objective": {
+          "$ref": "#/$defs/objective"
+        },
+        "money": {
+          "$ref": "#/$defs/money"
+        }
+      }
+    },
+    "pour_slot": {
+      "description": "湯入れの枠。同じ日に複数回あるときは pour_index で区別する(1 から)。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "date",
+        "pour_index"
+      ],
+      "properties": {
+        "date": {
+          "$ref": "#/$defs/date"
+        },
+        "pour_index": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        }
+      }
+    }
+  }
+}

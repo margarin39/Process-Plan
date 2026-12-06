@@ -1,0 +1,74 @@
+[
+ {
+  "name": "small",
+  "description": "小さい工場(2人前後): 2週間、受注30行",
+  "orders": 30,
+  "parts": 18,
+  "available_days": 9,
+  "total_weight_g": 989050
+ },
+ {
+  "name": "large",
+  "description": "大きい工場(30人前後): 3か月、受注300行",
+  "orders": 300,
+  "parts": 225,
+  "available_days": 59,
+  "total_weight_g": 6525250
+ },
+ {
+  "name": "limit",
+  "description": "v1.0 の上限: 3か月、受注500行、部品2,000件から選ぶ",
+  "orders": 500,
+  "parts": 440,
+  "available_days": 59,
+  "total_weight_g": 7609200
+ },
+ {
+  "name": "small_parts_only",
+  "description": "小さい部品ばかり(0.15〜1.5kg)。1ロットに数百個入る(上限 1,000 個以内)",
+  "orders": 40,
+  "parts": 25,
+  "available_days": 9,
+  "total_weight_g": 877950
+ },
+ {
+  "name": "heavy_mixed",
+  "description": "大きい部品(40〜119kg)が混じる",
+  "orders": 30,
+  "parts": 21,
+  "available_days": 18,
+  "total_weight_g": 1941890
+ },
+ {
+  "name": "cannot_fill",
+  "description": "116.4kg に届かない(未充足が出る)",
+  "orders": 2,
+  "parts": 2,
+  "available_days": 5,
+  "total_weight_g": 86500
+ },
+ {
+  "name": "calendar_busy",
+  "description": "繁忙期: 土曜2日を解除、平日2日をブロック、祝日(2/11, 2/23)をまたぐ",
+  "orders": 60,
+  "parts": 41,
+  "available_days": 13,
+  "total_weight_g": 1787930
+ },
+ {
+  "name": "pricing_unset",
+  "description": "購入単価と損失率が未設定(金額は null)",
+  "orders": 12,
+  "parts": 10,
+  "available_days": 5,
+  "total_weight_g": 615120
+ },
+ {
+  "name": "multi_pour",
+  "description": "30人規模の想定: 1回250kg、余り許容3%、1日2回、1か月",
+  "orders": 250,
+  "parts": 175,
+  "available_days": 22,
+  "total_weight_g": 10702410
+ }
+]

@@ -1,0 +1,21 @@
+# build
+/engine/build/
+/build/
+/dist/
+# python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+.pytest_cache/
+# node
+node_modules/
+/ui/dist/
+# local settings / secrets
+.env
+*.local.*
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

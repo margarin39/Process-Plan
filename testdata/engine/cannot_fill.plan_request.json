@@ -1,0 +1,71 @@
+{
+ "contract_version": "0.1.0",
+ "request_id": "dummy-cannot_fill",
+ "constraints": {
+  "pour_capacity_g": 120000,
+  "min_fill_g": 116400,
+  "default_pours_per_day": 1
+ },
+ "parts": [
+  {
+   "part_id": "C0001",
+   "name": "部品C1",
+   "weight_g": 50000
+  },
+  {
+   "part_id": "C0002",
+   "name": "部品C2",
+   "weight_g": 7300
+  }
+ ],
+ "orders": [
+  {
+   "order_id": "CO0001",
+   "part_id": "C0001",
+   "quantity": 1,
+   "due_date": "2027-02-03"
+  },
+  {
+   "order_id": "CO0002",
+   "part_id": "C0002",
+   "quantity": 5,
+   "due_date": "2027-02-04"
+  }
+ ],
+ "available_days": [
+  {
+   "date": "2027-02-01",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-02-02",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-02-03",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-02-04",
+   "pour_count": 1
+  },
+  {
+   "date": "2027-02-05",
+   "pour_count": 1
+  }
+ ],
+ "pricing": {
+  "unit_price_yen_per_kg": 400,
+  "remelt_loss_rate": 0.05
+ },
+ "settings": {
+  "weights": {
+   "unfilled": 1000000,
+   "lateness": 1000,
+   "remainder": 1
+  },
+  "random_seed": 12345,
+  "max_iterations": 200000,
+  "time_limit_ms": 30000
+ }
+}

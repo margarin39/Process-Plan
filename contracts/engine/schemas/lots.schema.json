@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://process-plan.local/contracts/engine/lots.schema.json",
+  "title": "LotSet (E1 ロット編成 → E2 工程スケジューリング)",
+  "description": "`ppos-engine lots` の標準出力。`ppos-engine schedule` の入力の一部。baseline は損失額の比較基準(納期順に先頭から詰めただけの単純な計画)。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["contract_version", "request_id", "status", "lots", "unassigned", "baseline"],
+  "properties": {
+    "contract_version": { "$ref": "common.schema.json#/$defs/contract_version" },
+    "request_id": { "$ref": "common.schema.json#/$defs/id" },
+    "status": { "const": "ok" },
+    "lots": {
+      "description": "E1 の初期解。並び順は E1 が推奨する湯入れ順(最も早い納期の昇順)。",
+      "type": "array",
+      "items": { "$ref": "common.schema.json#/$defs/lot" }
+    },
+    "unassigned": {
+      "description": "E1 の段階では reason は CANNOT_FILL だけ。",
+      "type": "array",
+      "items": { "$ref": "common.schema.json#/$defs/unassigned_item" }
+    },
+    "baseline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lots", "unassigned"],
+      "properties": {
+        "lots": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/lot" } },
+        "unassigned": { "type": "array", "items": { "$ref": "common.schema.json#/$defs/unassigned_item" } }
+      }
+    }
+  }
+}
