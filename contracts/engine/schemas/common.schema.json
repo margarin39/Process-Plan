@@ -345,6 +345,10 @@
           "minimum": 1,
           "maximum": 10
         },
+        "lot_id": {
+          "description": "省略可。あれば結果の schedule[].lot.lot_id にそのまま返す(再計算の前後で湯入れの番号を変えない)。固定の湯入れどうしで一意。ほかの湯入れには、これと重ならない L0001 からの番号を振る。",
+          "$ref": "#/$defs/id"
+        },
         "items": {
           "type": "array",
           "minItems": 1,

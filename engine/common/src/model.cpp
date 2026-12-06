@@ -279,13 +279,20 @@ PlanRequest parse_plan_request(const json::Value& v, const std::string& P) {
         const json::Array& arr = check::array(*fp, fpp);
         std::vector<std::int64_t> used(req.orders.size(), 0);
         std::set<std::pair<std::string, int>> slots;
+        std::set<std::string> lot_ids;
         for (std::size_t i = 0; i < arr.size(); ++i) {
             const std::string pp = fpp + "/" + std::to_string(i);
             const json::Value& f = check::object(arr[i], pp);
-            check::only_keys(f, {"date", "pour_index", "items"}, pp);
+            check::only_keys(f, {"date", "pour_index", "lot_id", "items"}, pp);
             FixedPour pour;
             pour.date = check::date(check::field(f, "date", pp), pp + "/date");
             pour.pour_index = static_cast<int>(check::integer(check::field(f, "pour_index", pp), pp + "/pour_index", 1, 10));
+            if (const json::Value* lid = f.find("lot_id")) {
+                pour.lot_id = check::id(*lid, pp + "/lot_id");
+                if (!lot_ids.insert(pour.lot_id).second) {
+                    throw EngineError("INVALID_FIXED_POUR", "two fixed pours use lot_id " + pour.lot_id, pp + "/lot_id");
+                }
+            }
             auto day = std::find_if(req.available_days.begin(), req.available_days.end(),
                                     [&](const AvailableDay& d) { return d.date == pour.date; });
             if (day == req.available_days.end() || pour.pour_index > day->pour_count) {
