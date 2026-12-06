@@ -2,12 +2,14 @@
 // 種類の対応は契約(AdjustmentInput の説明)のとおり:
 //   湯入れ → 空いた枠 = move_pour、湯入れ → 別の湯入れ = swap_pours、
 //   部品 → 別の湯入れ = move_item(to_lot_no)、部品 → 空いた枠 = move_item(to_new_pour)。
+//   計画に入らなかった部品 → 湯入れ・空いた枠 = move_item(from_lot_no = null。v0.2.1)。
 
 import type { AdjustmentInput } from "./api.js";
 
 export type DragSource =
   | { type: "pour"; lot_no: string; date: string; pour_index: number }
-  | { type: "item"; lot_no: string; order_id: number; quantity: number };
+  | { type: "item"; lot_no: string; order_id: number; quantity: number }
+  | { type: "unassigned"; order_id: number; quantity: number };
 
 export type DropTarget =
   | { type: "pour"; lot_no: string; date: string; pour_index: number }
@@ -34,12 +36,13 @@ export function adjustmentFor(
     };
   }
   const q = Math.min(Math.max(1, Math.floor(quantity ?? source.quantity)), source.quantity);
+  const from = source.type === "item" ? source.lot_no : null;
   if (target.type === "pour") {
-    if (target.lot_no === source.lot_no) return null;
+    if (target.lot_no === from) return null;
     return {
       kind: "move_item",
       base_version: baseVersion,
-      move_item: { order_id: source.order_id, quantity: q, from_lot_no: source.lot_no, to_lot_no: target.lot_no, to_new_pour: null },
+      move_item: { order_id: source.order_id, quantity: q, from_lot_no: from, to_lot_no: target.lot_no, to_new_pour: null },
       reason: null,
     };
   }
@@ -49,7 +52,7 @@ export function adjustmentFor(
     move_item: {
       order_id: source.order_id,
       quantity: q,
-      from_lot_no: source.lot_no,
+      from_lot_no: from,
       to_lot_no: null,
       to_new_pour: { date: target.date, pour_index: target.pour_index },
     },
@@ -78,7 +81,8 @@ export function describeAdjustment(input: AdjustmentInput, orderCode?: (id: numb
       if (!m) return "部品を動かす";
       const code = orderCode ? orderCode(m.order_id) : `受注 ${m.order_id}`;
       const to = m.to_lot_no ? `湯入れ ${m.to_lot_no}` : `${m.to_new_pour?.date} の ${m.to_new_pour?.pour_index} 回目(新しい湯入れ)`;
-      return `${code} の部品 ${m.quantity} 個を ${m.from_lot_no} から ${to} へ動かす`;
+      const src = m.from_lot_no ? `${m.from_lot_no} から` : "計画に入らなかった分から";
+      return `${code} の部品 ${m.quantity} 個を ${src} ${to} へ動かす`;
     }
     case "revert":
       return `版 ${input.revert?.to_version ?? "?"} の状態に戻す`;
@@ -95,7 +99,7 @@ export function affectedLots(input: AdjustmentInput): string[] {
     case "move_item": {
       const m = input.move_item;
       if (!m) return [];
-      return m.to_lot_no ? [m.from_lot_no, m.to_lot_no] : [m.from_lot_no];
+      return [m.from_lot_no, m.to_lot_no].filter((x): x is string => !!x);
     }
     case "revert":
       return [];

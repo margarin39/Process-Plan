@@ -603,22 +603,27 @@ export class CalendarApp {
     const reason = { CANNOT_FILL: "湯入れの下限に届かない", NO_AVAILABLE_DAY: "置ける日がない" } as const;
     const tbody = h("tbody", {});
     for (const u of plan.unassigned) {
-      tbody.append(
-        h(
+      const row = h(
           "tr",
-          {},
+          {
+            class: "drag-row",
+            draggable: this.editable ? "true" : "false",
+            title: this.editable ? "カレンダーの湯入れや空いた枠へドラッグして計画に入れます" : "",
+          },
           h("td", {}, u.order_code),
           h("td", {}, u.part_name),
           h("td", { class: "num" }, `×${u.quantity}`),
           h("td", { class: "num" }, kg(u.weight_kg, 2)),
           h("td", {}, reason[u.reason]),
-        ),
-      );
+        );
+      this.bindDrag(row, { type: "unassigned", order_id: u.order_id, quantity: u.quantity });
+      tbody.append(row);
     }
     return h(
       "div",
       {},
       h("p", { class: "lead late" }, `計画に入らない部品 ${plan.unassigned.length} 件(${kg(plan.evaluation.unassigned_kg)})`),
+      this.editable && h("p", { class: "muted" }, "行をカレンダーの湯入れや空いた枠へドラッグすると、計画に入れられます。"),
       h(
         "table",
         { class: "list" },
@@ -681,7 +686,7 @@ export class CalendarApp {
       e.stopPropagation();
       this.drag = source;
       e.dataTransfer?.setData(DRAG_MIME, JSON.stringify(source));
-      e.dataTransfer?.setData("text/plain", source.type === "pour" ? source.lot_no : `${source.lot_no}:${source.order_id}`);
+      e.dataTransfer?.setData("text/plain", source.type === "pour" ? source.lot_no : `${source.type === "item" ? source.lot_no : "unassigned"}:${source.order_id}`);
       if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
       // 描画が終わってから見た目を変える(ドラッグの影に残さない)
       window.setTimeout(() => {
@@ -802,6 +807,8 @@ export class CalendarApp {
         `遅れる受注 ${lb}件 → ${la}件(合計 ${before.evaluation.total_late_days} → ${after.evaluation.total_late_days} 稼働日)`,
       ),
       h("div", { class: cls("pv-delta", va > vb && "warn") }, `直すところ ${vb}件 → ${va}件`),
+      before.unassigned.length !== after.unassigned.length &&
+        h("div", { class: "pv-delta" }, `計画に入らない部品 ${before.unassigned.length}件 → ${after.unassigned.length}件`),
     );
     return { node, ok: va <= vb };
   }
@@ -845,7 +852,7 @@ export class CalendarApp {
       }
     };
     const body = h("div", { class: "dlg-body" });
-    if (source.type === "item" && source.quantity > 1) {
+    if (source.type !== "pour" && source.quantity > 1) {
       const qty = h("input", { type: "number", min: "1", max: String(source.quantity), value: String(source.quantity), class: "qty-input" });
       qty.addEventListener("change", () => {
         const q = Number(qty.value);

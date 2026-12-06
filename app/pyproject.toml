@@ -1,12 +1,15 @@
 [project]
 name = "ppos-app"
-version = "0.0.1"
+version = "0.1.0"
 description = "ProcessPlanningOS アプリケーション層(ローカルサーバー)"
 requires-python = ">=3.12"
-dependencies = []  # Web フレームワークと DB ドライバはアプリ層担当が提案して決める(同梱できるもの)
+dependencies = [
+  # HTTP は標準ライブラリ(http.server)。DB ドライバは psycopg 3(Windows 用の wheel があり、同梱できる)
+  "psycopg[binary]==3.2.3",
+]
 
 [project.optional-dependencies]
-dev = ["pytest==8.3.4"]
+dev = ["pytest==8.3.4", "jsonschema==4.23.0", "referencing==0.35.1", "PyYAML==6.0.2"]
 
 [build-system]
 requires = ["setuptools>=69"]
