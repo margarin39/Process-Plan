@@ -509,6 +509,10 @@ export class MockApi implements Api {
   // ---- 再計算(モック: 納期順に詰めて、空いている枠へ順に置くだけ) ----
 
   private replan(base: PlanState, input: ReplanInput): PlanState {
+    // アプリ層と同じく、null は受け付けない(省略だけが「既定」の意味。契約 ReplanInput)
+    for (const key of ["as_of", "horizon_working_days", "period_to"] as const) {
+      if (key in input && (input as Record<string, unknown>)[key] === null) throw err(422, "VALIDATION_ERROR", `${key} は空にできません`);
+    }
     const asOf = input.as_of ?? this.fx.today;
     const periodTo = input.period_to ?? base.period_to;
     const horizon = input.horizon_working_days ?? DEFAULT_HORIZON;
