@@ -2,12 +2,13 @@
 <html lang="ja">
   <head>
     <meta charset="utf-8" />
-    <title>ProcessPlanningOS</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ProcessPlanningOS — 計画カレンダー</title>
     <!-- 外部の CDN・フォントは使わない(_common.md 14) -->
+    <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <h1>ProcessPlanningOS</h1>
-    <p id="status">接続を確認しています…</p>
+    <div id="app"><p id="status" class="boot">読み込んでいます…</p></div>
     <script type="module" src="./dist/main.js"></script>
   </body>
 </html>

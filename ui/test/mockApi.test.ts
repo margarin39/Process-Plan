@@ -1,0 +1,83 @@
+// モックがアプリ API の契約どおりにふるまうか(画面の開発で頼る部分)。
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { ApiError } from "../src/api.js";
+import { lateSummary } from "../src/app.js";
+import { FIXTURE } from "../src/mock/fixture.js";
+import { MockApi } from "../src/mock/mockApi.js";
+
+const fixed = () => "2026-12-06T10:00:00+09:00";
+
+test("同じデータからは毎回同じ計画が出る", async () => {
+  const a = await new MockApi(FIXTURE, { now: fixed }).getPlan(1);
+  const b = await new MockApi(FIXTURE, { now: fixed }).getPlan(1);
+  assert.deepEqual(a, b);
+  assert.equal(a.version, 0);
+  assert.equal(a.violations.length, 0);
+  assert.ok(a.evaluation.late_order_count > 0, "calendar_busy は遅れが出る");
+  assert.ok(a.unassigned.length > 0);
+});
+
+test("部品を動かして範囲を外れると violations に出て、確定できない", async () => {
+  const api = new MockApi(FIXTURE, { now: fixed });
+  const plan = await api.getPlan(1);
+  const from = plan.pours[0]!;
+  const to = plan.pours[1]!;
+  const it = from.items[0]!;
+  const input = {
+    kind: "move_item" as const,
+    base_version: 0,
+    move_item: { order_id: it.order_id, quantity: it.quantity, from_lot_no: from.lot_no, to_lot_no: to.lot_no },
+    reason: "テスト",
+  };
+  const preview = await api.previewAdjustment(1, input);
+  assert.equal(preview.version, 0, "プレビューは版を変えない");
+  assert.ok(preview.violations.some((v) => v.code === "LOT_OUT_OF_RANGE"));
+  assert.equal((await api.getPlan(1)).violations.length, 0, "プレビューは記録しない");
+
+  const after = await api.createAdjustment(1, input);
+  assert.equal(after.version, 1);
+  assert.ok(after.violations.length > 0);
+  await assert.rejects(api.confirmPlan(1, null), (e: unknown) => e instanceof ApiError && e.code === "PLAN_HAS_VIOLATIONS");
+
+  // 古い版を元にした手直しは 409
+  await assert.rejects(api.createAdjustment(1, input), (e: unknown) => e instanceof ApiError && e.status === 409);
+
+  // 元に戻すと確定できる
+  const back = await api.createAdjustment(1, { kind: "revert", base_version: 1, revert: { to_version: 0 }, reason: "元に戻す" });
+  assert.equal(back.version, 2);
+  assert.equal(back.violations.length, 0);
+  const confirmed = await api.confirmPlan(1, null);
+  assert.equal(confirmed.state, "confirmed");
+  await assert.rejects(api.createAdjustment(1, { kind: "revert", revert: { to_version: 0 }, reason: null }), (e: unknown) => e instanceof ApiError && e.status === 409);
+  assert.equal((await api.listAdjustments(1)).items.length, 2);
+});
+
+test("使えない日へ動かすと DAY_NOT_AVAILABLE", async () => {
+  const api = new MockApi(FIXTURE, { now: fixed });
+  const plan = await api.getPlan(1);
+  const p = await api.previewAdjustment(1, {
+    kind: "move_pour",
+    move_pour: { lot_no: plan.pours[0]!.lot_no, to_date: "2027-02-11", to_pour_index: 1 },
+    reason: null,
+  });
+  assert.ok(p.violations.some((v) => v.code === "DAY_NOT_AVAILABLE" && v.date === "2027-02-11"));
+});
+
+test("カレンダー: 祝日・ブロック・土曜の解除", async () => {
+  const api = new MockApi(FIXTURE, { now: fixed });
+  const { days } = await api.getCalendar("2027-02-08", "2027-02-21", 1);
+  const d = (iso: string) => days.find((x) => x.date === iso)!;
+  assert.equal(days.length, 14);
+  assert.equal(d("2027-02-11").holiday_name, "建国記念の日");
+  assert.equal(d("2027-02-11").is_available, false);
+  assert.equal(d("2027-02-13").is_available, true);
+  assert.equal(d("2027-02-16").is_available, false);
+  assert.equal(d("2027-02-16").override?.reason, "造型");
+  assert.equal(d("2027-02-08").pours.length, 1);
+});
+
+test("湯入れの遅れの数え上げ", () => {
+  const base = { order_id: 1, order_code: "A", part_code: "P", part_name: "p", quantity: 1, weight_kg: 1, due_date: "2027-02-08" };
+  assert.deepEqual(lateSummary([{ ...base, late_days: 0 }, { ...base, late_days: 3 }, { ...base, late_days: 1 }]), { count: 2, maxDays: 3 });
+});
