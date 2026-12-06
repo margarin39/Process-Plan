@@ -242,13 +242,23 @@ export interface AdjustmentInput {
 
 /** 急な注文などで作り直す(v0.3.0)。直近 horizon 稼働日と鍵付きの湯入れを残し、ほかを作り直した新しい計画が返る */
 export interface ReplanInput {
-  /** 0〜10。省略すると湯入れ条件の fixed_working_days(既定 2) */
-  horizon_working_days?: number | null;
-  /** 省略すると今日。これより前の湯入れは済みとみなす */
-  as_of?: string | null;
-  /** 省略すると元の計画の period_to */
-  period_to?: string | null;
+  /** 0〜10。省略すると湯入れ条件の fixed_working_days(既定 2)。null は送れない(契約は integer) */
+  horizon_working_days?: number;
+  /** 省略すると今日。これより前の湯入れは済みとみなす。null は送れない */
+  as_of?: string;
+  /** 省略すると元の計画の period_to。null は送れない */
+  period_to?: string;
   note?: string | null;
+}
+
+/** 再計算のダイアログの入力から ReplanInput を作る。空欄の項目は送らない(null を送るとアプリ層が 422 を返す) */
+export function replanInputFrom(form: { asOf: string; horizon: string; periodTo: string; note: string }): ReplanInput {
+  const input: ReplanInput = {};
+  if (form.asOf.trim() !== "") input.as_of = form.asOf.trim();
+  if (form.horizon.trim() !== "") input.horizon_working_days = Number(form.horizon.trim());
+  if (form.periodTo.trim() !== "") input.period_to = form.periodTo.trim();
+  input.note = form.note.trim() || null;
+  return input;
 }
 
 export interface Adjustment {

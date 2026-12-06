@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { adjustmentFor, affectedLots, describeAdjustment } from "../src/dnd.js";
+import { adjustmentFor, affectedLots, describeAdjustment, undoStackFrom } from "../src/dnd.js";
 
 const pour = { type: "pour", lot_no: "L0001", date: "2027-02-08", pour_index: 1 } as const;
 const item = { type: "item", lot_no: "L0001", order_id: 7, quantity: 9 } as const;
@@ -62,4 +62,15 @@ test("鍵の説明と影響する湯入れ", () => {
   assert.equal(describeAdjustment(a), "湯入れ L0003 に鍵をかける");
   assert.deepEqual(affectedLots(a), ["L0003"]);
   assert.equal(describeAdjustment({ kind: "unlock_pour", unlock_pour: { lot_no: "L0003" }, reason: null }), "湯入れ L0003 の鍵を外す");
+});
+
+test("手直しの履歴から「元に戻す」の戻り先を作り直す(開き直しても戻せる)", () => {
+  const mv = (version: number) => ({ version, kind: "move_pour", detail: {} });
+  const rv = (version: number, to: number) => ({ version, kind: "revert", detail: { to_version: to } });
+  assert.deepEqual(undoStackFrom([]), []);
+  assert.deepEqual(undoStackFrom([mv(1), mv(2)]), [0, 1]);
+  // 1 を記録 → 2 を記録 → 元に戻す(版 1 へ、版 3 になる)→ 鍵(版 4)
+  assert.deepEqual(undoStackFrom([mv(1), mv(2), rv(3, 1), { version: 4, kind: "lock_pour", detail: { lot_no: "L0001" } }]), [0, 3]);
+  // 並びが逆でも版の順に読む
+  assert.deepEqual(undoStackFrom([rv(3, 1), mv(2), mv(1)]), [0]);
 });
