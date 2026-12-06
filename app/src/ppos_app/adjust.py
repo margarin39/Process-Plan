@@ -37,7 +37,7 @@ def parse_input(body) -> tuple[dict, list[dict]]:
     if kind in KINDS and kind not in v.body:
         v.add(kind, "必須です")
     elif kind == "move_item":
-        # from_lot_no = null は「計画に入らなかった部品(unassigned)から入れる」(アプリ API 0.2.1 案、UI 担当の提案)
+        # from_lot_no = null は「計画に入らなかった部品(unassigned)から入れる」(アプリ API 0.2.1)
         s = v.sub("move_item", required=["order_id", "quantity"],
                   allowed=["order_id", "quantity", "from_lot_no", "to_lot_no", "to_new_pour"])
         if s:

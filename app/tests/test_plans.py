@@ -304,7 +304,7 @@ def test_plan_with_dummy_calendar(client, conn, name):
 
 
 def test_drag_unassigned_parts_into_calendar(client):
-    """計画に入らなかった部品をカレンダーへドラッグして入れる(move_item.from_lot_no = null、アプリ API 0.2.1 案)。"""
+    """計画に入らなかった部品をカレンダーへドラッグして入れる(move_item.from_lot_no = null、アプリ API 0.2.1)。"""
     orders = setup_tiny(client)
     plan = create(client)
     assert [u["order_code"] for u in plan["unassigned"]] == ["O3"]

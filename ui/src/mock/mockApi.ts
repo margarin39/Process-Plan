@@ -390,13 +390,28 @@ export class MockApi implements Api {
         if (!!m.to_lot_no === !!m.to_new_pour) {
           throw err(422, "VALIDATION_ERROR", "移し先は湯入れか空いた枠のどちらか一方を指定してください");
         }
-        const from = lot(m.from_lot_no);
-        const item = from.items.find((it) => it.order_id === m.order_id);
-        if (!item || item.quantity < m.quantity) {
-          throw err(422, "VALIDATION_ERROR", `${m.from_lot_no} にその数量の部品はありません`);
+        if (m.from_lot_no) {
+          const from = lot(m.from_lot_no);
+          const item = from.items.find((it) => it.order_id === m.order_id);
+          if (!item || item.quantity < m.quantity) {
+            throw err(422, "VALIDATION_ERROR", `${m.from_lot_no} にその数量の部品はありません`);
+          }
+          item.quantity -= m.quantity;
+          from.items = from.items.filter((it) => it.quantity > 0);
+        } else {
+          // 計画に入らなかった部品から入れる(v0.2.1)
+          const rows = next.unassigned.filter((u) => u.order_id === m.order_id);
+          if (rows.reduce((a, u) => a + u.quantity, 0) < m.quantity) {
+            throw err(422, "VALIDATION_ERROR", "計画に入らなかった部品が、その数だけありません");
+          }
+          let left = m.quantity;
+          for (const u of rows) {
+            const take = Math.min(left, u.quantity);
+            u.quantity -= take;
+            left -= take;
+          }
+          next.unassigned = next.unassigned.filter((u) => u.quantity > 0);
         }
-        item.quantity -= m.quantity;
-        from.items = from.items.filter((it) => it.quantity > 0);
         let to: LotState;
         if (m.to_lot_no) {
           if (m.to_lot_no === m.from_lot_no) throw err(422, "VALIDATION_ERROR", "同じ湯入れには移せません");
@@ -425,12 +440,13 @@ export class MockApi implements Api {
 
   async getHealth(): Promise<Health> {
     await this.wait();
-    return { status: "ok", app_version: "mock", engine_version: "mock", schema_version: "0003", api_version: "0.2.0" };
+    return { status: "ok", app_version: "mock", engine_version: "mock", schema_version: "0003", api_version: "0.2.1" };
   }
 
   async getCalendar(from: string, to: string, planId?: number): Promise<{ days: CalendarDay[] }> {
     await this.wait();
     if (to < from) throw err(422, "VALIDATION_ERROR", "期間の指定が正しくありません");
+    if (planId !== undefined && planId !== PLAN_ID) throw err(404, "NOT_FOUND", "計画が見つかりません");
     const plan = planId === PLAN_ID || this.confirmedAt ? this.build(this.current().vs, this.current().version) : null;
     const days: CalendarDay[] = [];
     for (let d = from; d <= to; ) {

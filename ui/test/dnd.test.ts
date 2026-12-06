@@ -45,3 +45,14 @@ test("説明文", () => {
   const a = adjustmentFor(item, { type: "pour", lot_no: "L0002", date: "2027-02-09", pour_index: 1 }, 1)!;
   assert.equal(describeAdjustment(a, () => "BO0007"), "BO0007 の部品 9 個を L0001 から 湯入れ L0002 へ動かす");
 });
+
+test("計画に入らなかった部品を湯入れ・空いた枠へ → move_item(from_lot_no = null)", () => {
+  const u = { type: "unassigned", order_id: 52, quantity: 6 } as const;
+  const a = adjustmentFor(u, { type: "pour", lot_no: "L0013", date: "2027-02-26", pour_index: 1 }, 2);
+  assert.deepEqual(a?.move_item, { order_id: 52, quantity: 6, from_lot_no: null, to_lot_no: "L0013", to_new_pour: null });
+  assert.deepEqual(affectedLots(a!), ["L0013"]);
+  assert.equal(describeAdjustment(a!, () => "BO0052"), "BO0052 の部品 6 個を 計画に入らなかった分から 湯入れ L0013 へ動かす");
+  const b = adjustmentFor(u, { type: "slot", date: "2027-02-27", pour_index: 1 }, 2, 2);
+  assert.deepEqual(b?.move_item?.to_new_pour, { date: "2027-02-27", pour_index: 1 });
+  assert.equal(b?.move_item?.quantity, 2);
+});
