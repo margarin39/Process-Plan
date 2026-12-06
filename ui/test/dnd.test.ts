@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { adjustmentFor, affectedLots, describeAdjustment } from "../src/dnd.js";
+
+const pour = { type: "pour", lot_no: "L0001", date: "2027-02-08", pour_index: 1 } as const;
+const item = { type: "item", lot_no: "L0001", order_id: 7, quantity: 9 } as const;
+
+test("湯入れを空いた枠へ → move_pour", () => {
+  const a = adjustmentFor(pour, { type: "slot", date: "2027-02-11", pour_index: 1 }, 3);
+  assert.deepEqual(a, {
+    kind: "move_pour",
+    base_version: 3,
+    move_pour: { lot_no: "L0001", to_date: "2027-02-11", to_pour_index: 1 },
+    reason: null,
+  });
+});
+
+test("湯入れを別の湯入れへ → swap_pours", () => {
+  const a = adjustmentFor(pour, { type: "pour", lot_no: "L0002", date: "2027-02-09", pour_index: 1 }, 0);
+  assert.equal(a?.kind, "swap_pours");
+  assert.deepEqual(a?.swap_pours, { lot_no_a: "L0001", lot_no_b: "L0002" });
+});
+
+test("自分自身や同じ枠へは何もしない", () => {
+  assert.equal(adjustmentFor(pour, { type: "pour", lot_no: "L0001", date: "2027-02-08", pour_index: 1 }, 0), null);
+  assert.equal(adjustmentFor(pour, { type: "slot", date: "2027-02-08", pour_index: 1 }, 0), null);
+  assert.equal(adjustmentFor(item, { type: "pour", lot_no: "L0001", date: "2027-02-08", pour_index: 1 }, 0), null);
+});
+
+test("部品を別の湯入れへ → move_item(to_lot_no)", () => {
+  const a = adjustmentFor(item, { type: "pour", lot_no: "L0002", date: "2027-02-09", pour_index: 1 }, 1);
+  assert.deepEqual(a?.move_item, { order_id: 7, quantity: 9, from_lot_no: "L0001", to_lot_no: "L0002", to_new_pour: null });
+  assert.deepEqual(affectedLots(a!), ["L0001", "L0002"]);
+});
+
+test("部品を空いた枠へ → move_item(to_new_pour)、数は 1〜持っている数に収める", () => {
+  const target = { type: "slot", date: "2027-02-27", pour_index: 1 } as const;
+  const a = adjustmentFor(item, target, 1, 4);
+  assert.deepEqual(a?.move_item, { order_id: 7, quantity: 4, from_lot_no: "L0001", to_lot_no: null, to_new_pour: { date: "2027-02-27", pour_index: 1 } });
+  assert.equal(adjustmentFor(item, target, 1, 99)?.move_item?.quantity, 9);
+  assert.equal(adjustmentFor(item, target, 1, 0)?.move_item?.quantity, 1);
+});
+
+test("説明文", () => {
+  const a = adjustmentFor(item, { type: "pour", lot_no: "L0002", date: "2027-02-09", pour_index: 1 }, 1)!;
+  assert.equal(describeAdjustment(a, () => "BO0007"), "BO0007 の部品 9 個を L0001 から 湯入れ L0002 へ動かす");
+});
