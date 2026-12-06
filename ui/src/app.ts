@@ -2,7 +2,7 @@
 // Outlook の予定表のように、月表示・週表示のカレンダーに湯入れを並べ、ドラッグで手直しする。
 // 計算(合計、余り、遅れ日数、確定できない箇所)はアプリ層とエンジンが行い、画面は返った値を表示するだけ。
 
-import { ApiError, type AdjustmentInput, type Api, type CalendarDay, type Plan, type Pour, type PourItem } from "./api.js";
+import { ApiError, type AdjustmentInput, type Api, type CalendarDay, type Plan, type PlanSummary, type Pour, type PourItem } from "./api.js";
 import {
   addDays,
   addMonths,
@@ -53,6 +53,7 @@ export class CalendarApp {
   private highlightOrder: number | null = null;
   private sideTab: SideTab = "late";
   private undoStack: number[] = [];
+  private planList: PlanSummary[] = [];
   private busy = false;
 
   // ドラッグ中の状態
@@ -68,7 +69,7 @@ export class CalendarApp {
 
   constructor(
     private readonly api: Api,
-    private readonly planId: number,
+    private planId: number,
     mount: HTMLElement,
   ) {
     this.root = h("div", { class: "app" });
@@ -102,7 +103,9 @@ export class CalendarApp {
   }
 
   private async reloadPlan(): Promise<void> {
-    this.plan = await this.api.getPlan(this.planId);
+    const [plan, list] = await Promise.all([this.api.getPlan(this.planId), this.api.listPlans(50, 0)]);
+    this.plan = plan;
+    this.planList = list.items;
     if (this.selectedLot && !this.plan.pours.some((p) => p.lot_no === this.selectedLot)) this.selectedLot = null;
   }
 
@@ -196,13 +199,62 @@ export class CalendarApp {
         "div",
         { class: "title" },
         h("strong", {}, "ProcessPlanningOS"),
-        h("span", { class: "plan-label" }, `計画 #${plan.id}(${plan.period_from} 〜 ${plan.period_to})`),
+        this.renderPlanSelect(plan),
+        plan.base_plan_id !== null &&
+          h(
+            "span",
+            { class: "replan-label", title: "再計算で作った計画です" },
+            `計画 #${plan.base_plan_id} から再計算${plan.fixed_until ? `・${shortDateLabel(plan.fixed_until)} までと 🔒 を固定` : "・🔒 を固定"}`,
+          ),
         h("span", { class: cls("state", plan.state) }, stateLabel),
         h("span", { class: "version" }, `版 ${plan.version}`),
         this.api.isMock && h("span", { class: "mock-badge", title: "アプリ API の代わりにダミーデータで動いています" }, "モック表示"),
       ),
-      h("div", { class: "actions" }, undoBtn, confirmBtn),
+      h(
+        "div",
+        { class: "actions" },
+        undoBtn,
+        h(
+          "button",
+          {
+            disabled: this.busy,
+            title: "急な注文などで、直近と鍵付きの湯入れを残して作り直します(元の計画は変わりません)",
+            onclick: () => this.openReplanDialog(),
+          },
+          "↻ 再計算",
+        ),
+        confirmBtn,
+      ),
     );
+  }
+
+  private renderPlanSelect(plan: Plan): HTMLElement {
+    const sel = h("select", { class: "plan-select", "aria-label": "表示する計画" });
+    const list = this.planList.some((p) => p.id === plan.id) ? this.planList : [...this.planList, { ...plan, pour_count: 0 } as unknown as PlanSummary];
+    for (const p of list) {
+      const label = `計画 #${p.id}(${p.period_from} 〜 ${p.period_to})${p.state === "confirmed" ? " 確定済み" : ""}`;
+      sel.append(h("option", { value: String(p.id), selected: p.id === plan.id }, label));
+    }
+    sel.addEventListener("change", () => void this.switchPlan(Number(sel.value)));
+    return sel;
+  }
+
+  private async switchPlan(id: number): Promise<void> {
+    this.planId = id;
+    this.undoStack = [];
+    this.selectedLot = null;
+    this.highlightOrder = null;
+    const url = new URL(location.href);
+    url.searchParams.set("plan", String(id));
+    history.replaceState(null, "", url.toString());
+    try {
+      await this.reloadPlan();
+      if (this.plan) this.anchor = this.plan.period_from;
+      await this.reloadDays();
+      this.render();
+    } catch (e) {
+      await this.handleError(e);
+    }
   }
 
   private renderSummary(plan: Plan): HTMLElement {
@@ -301,6 +353,7 @@ export class CalendarApp {
         h("span", { class: "lg lg-late" }, "遅れを含む"),
         h("span", { class: "lg lg-warn" }, "⚠ 範囲外など"),
         h("span", { class: "lg lg-off" }, "休み・ブロック"),
+        h("span", { class: "lg-text" }, "🔒 鍵付き・📌 固定"),
       ),
       h("span", { class: "hint" }, this.editable ? "湯入れや部品をドラッグして手直しできます" : ""),
     );
@@ -389,6 +442,8 @@ export class CalendarApp {
       {
         class: cls(
           "pour",
+          p.fixed && "fixed",
+          p.locked && "locked",
           late.count > 0 && "late",
           problems.length > 0 && "warn",
           this.selectedLot === p.lot_no && "selected",
@@ -416,6 +471,8 @@ export class CalendarApp {
         { class: "pour-head" },
         problems.length > 0 && h("span", { class: "mark-warn", "aria-label": "直すところあり" }, "⚠"),
         h("span", { class: "lot" }, p.lot_no),
+        p.locked && h("span", { class: "mark-lock", title: "鍵付き: 再計算でもこの湯入れは動かしません" }, "🔒"),
+        p.fixed && !p.locked && h("span", { class: "mark-fixed", title: "直近の湯入れとして固定して残しました" }, "📌"),
         h("span", { class: "kg" }, kg(p.total_kg)),
       ),
       h("div", { class: "fill", "aria-hidden": "true" }, h("div", { class: "bar", style: `width:${fillPct.toFixed(1)}%` })),
@@ -518,6 +575,29 @@ export class CalendarApp {
       "div",
       {},
       h("h3", {}, `${p.lot_no} · ${shortDateLabel(p.date)} ${p.pour_index}回目`),
+      h(
+        "div",
+        { class: "lock-row" },
+        h(
+          "button",
+          {
+            class: cls("lock-btn", p.locked && "on"),
+            disabled: !this.editable,
+            "aria-pressed": p.locked ? "true" : "false",
+            onclick: () => void this.toggleLock(p),
+          },
+          p.locked ? "🔒 鍵を外す" : "🔓 鍵をかける",
+        ),
+        h(
+          "span",
+          { class: "muted" },
+          p.locked
+            ? "再計算しても、この湯入れはこのまま残ります。"
+            : p.fixed
+              ? "直近の湯入れとして固定して残しました。"
+              : "鍵をかけると、再計算してもこの湯入れを動かしません。",
+        ),
+      ),
       problems.length > 0 && h("div", { class: "alert warn" }, ...problems.map((m) => h("div", {}, `⚠ ${m}`))),
       h(
         "dl",
@@ -908,6 +988,78 @@ export class CalendarApp {
     });
     void refresh();
     reason.focus();
+  }
+
+  private async toggleLock(p: Pour): Promise<void> {
+    if (!this.plan || !this.editable) return;
+    const kind = p.locked ? "unlock_pour" : "lock_pour";
+    const version = this.plan.version;
+    this.busy = true;
+    try {
+      await this.api.createAdjustment(this.plan.id, {
+        kind,
+        base_version: version,
+        [kind]: { lot_no: p.lot_no },
+        reason: p.locked ? "鍵を外す" : "鍵をかける",
+      });
+      this.undoStack.push(version);
+      this.busy = false;
+      await this.refreshAll();
+      this.toast(p.locked ? `${p.lot_no} の鍵を外しました` : `${p.lot_no} に鍵をかけました`);
+    } catch (e) {
+      this.busy = false;
+      await this.handleError(e);
+    }
+  }
+
+  private openReplanDialog(): void {
+    if (!this.plan) return;
+    const plan = this.plan;
+    const asOf = h("input", { type: "date", class: "date-input", value: "" });
+    const horizon = h("input", { type: "number", min: "0", max: "10", value: "", placeholder: "既定", class: "qty-input" });
+    const periodTo = h("input", { type: "date", class: "date-input", value: plan.period_to });
+    const note = h("textarea", { rows: "2", placeholder: "例: RUSH01 の急ぎの注文が入ったため", maxlength: "2000" });
+    const locked = plan.pours.filter((p) => p.locked).length;
+    const horizonText = plan.replan_horizon_until
+      ? `今日を基準にすると、${shortDateLabel(plan.replan_horizon_until)} までの湯入れが直近として固定されます。`
+      : "今日を基準にすると、直近として固定される湯入れはこの計画の期間にありません。";
+    const body = h(
+      "div",
+      { class: "dlg-body" },
+      h(
+        "p",
+        {},
+        "直近の湯入れと 🔒 鍵付きの湯入れはそのまま残し、それ以外を、新しく入った注文も含めて作り直します。結果は新しい計画(下書き)になり、この計画は変わりません。",
+      ),
+      h("p", { class: "muted" }, `${horizonText} 鍵付きの湯入れは ${locked} 件です。`),
+      h("label", { class: "field" }, "基準日", asOf, h("span", { class: "muted" }, " 空欄なら今日。これより前の湯入れは済みとみなします")),
+      h("label", { class: "field" }, "直近として固定する稼働日", horizon, h("span", { class: "muted" }, " 日(空欄なら既定の 2 日)")),
+      h("label", { class: "field" }, "期間の終わり", periodTo),
+      h("label", { class: "field col" }, "メモ(再計算の理由)", note),
+    );
+    const ok = h("button", { class: "primary" }, "再計算する");
+    const cancel = h("button", {}, "やめる");
+    const dlg = this.dialog("急な注文に合わせて再計算する", body, [cancel, ok]);
+    cancel.addEventListener("click", () => dlg.close());
+    ok.addEventListener("click", async () => {
+      ok.disabled = true;
+      ok.textContent = "計算しています…";
+      const n = horizon.value.trim() === "" ? null : Number(horizon.value);
+      try {
+        const next = await this.api.replanPlan(plan.id, {
+          as_of: asOf.value || null,
+          horizon_working_days: n,
+          period_to: periodTo.value || null,
+          note: note.value.trim() || null,
+        });
+        dlg.close();
+        await this.switchPlan(next.id);
+        this.toast(`計画 #${next.id} を作りました(計画 #${plan.id} はそのままです)`);
+      } catch (e) {
+        dlg.close();
+        await this.handleError(e);
+      }
+    });
   }
 
   private async undo(): Promise<void> {

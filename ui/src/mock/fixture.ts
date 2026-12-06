@@ -4,6 +4,7 @@ import type { MockFixture } from "./types.js";
 
 export const FIXTURE: MockFixture = {
  "source": "testdata/engine/calendar_busy.plan_request.json",
+ "today": "2027-02-10",
  "settings": {
   "pour_capacity_kg": 120.0,
   "min_fill_kg": 116.4,
@@ -613,6 +614,17 @@ export const FIXTURE: MockFixture = {
    "weight_g": 1780,
    "quantity": 20,
    "due_date": "2027-02-26"
+  },
+  {
+   "id": 61,
+   "code": "RUSH01",
+   "part_id": 15,
+   "part_code": "B0018",
+   "part_name": "部品B0018",
+   "weight_g": 16060,
+   "quantity": 4,
+   "due_date": "2027-02-15",
+   "added_after_plan": true
   }
  ],
  "days": [

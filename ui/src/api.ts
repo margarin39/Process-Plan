@@ -1,7 +1,7 @@
-// アプリ API の呼び出し口。型は contracts/app-api/openapi.yaml(v0.2.1)と一致させる。
+// アプリ API の呼び出し口。型は contracts/app-api/openapi.yaml(v0.3.0 案。急な注文の再計算、鍵、固定)と一致させる。
 // 画面はこのファイルの Api インターフェースだけを使う。本物(HttpApi)とモック(mock/mockApi.ts)を差し替えられる。
 export const API_BASE = "/api/v1";
-export const API_VERSION = "0.2.1";
+export const API_VERSION = "0.3.0";
 
 export interface Health {
   status: "ok";
@@ -65,6 +65,10 @@ export interface CalendarPourSummary {
   total_kg: number;
   has_late: boolean;
   has_violation: boolean;
+  /** 利用者が鍵を付けた(v0.3.0) */
+  locked: boolean;
+  /** 再計算で動かさない(v0.3.0) */
+  fixed: boolean;
 }
 
 export interface CalendarDay {
@@ -115,6 +119,12 @@ export interface Pour {
   remainder_rate: number;
   items: PourItem[];
   money: { remelt_amount_yen: number | null; loss_amount_yen: number | null };
+  /** 利用者が鍵を付けた(v0.3.0) */
+  locked: boolean;
+  /** この計画を作るときに固定として残した湯入れ(再計算でない計画では常に false。v0.3.0) */
+  fixed: boolean;
+  /** 固定の理由。両方に当たるときは LOCKED(v0.3.0) */
+  fixed_reason: "LOCKED" | "HORIZON" | null;
 }
 
 export interface UnassignedItem {
@@ -198,9 +208,15 @@ export interface Plan {
   };
   violations: Violation[];
   confirmed_at?: string | null;
+  /** 再計算の元にした計画(v0.3.0) */
+  base_plan_id: number | null;
+  /** 直近として固定した最後の日。再計算でない計画は null(v0.3.0) */
+  fixed_until: string | null;
+  /** 今日(as_of)から既定の稼働日数で再計算したら、直近として固定される最後の日。計画の期間外なら null(v0.3.0) */
+  replan_horizon_until: string | null;
 }
 
-export type AdjustmentKind = "move_item" | "move_pour" | "swap_pours" | "revert";
+export type AdjustmentKind = "move_item" | "move_pour" | "swap_pours" | "revert" | "lock_pour" | "unlock_pour";
 
 export interface MoveItem {
   order_id: number;
@@ -218,7 +234,20 @@ export interface AdjustmentInput {
   move_pour?: { lot_no: string; to_date: string; to_pour_index: number };
   swap_pours?: { lot_no_a: string; lot_no_b: string };
   revert?: { to_version: number };
+  lock_pour?: { lot_no: string };
+  unlock_pour?: { lot_no: string };
   reason: string | null;
+}
+
+/** 急な注文などで作り直す(v0.3.0)。直近 horizon 稼働日と鍵付きの湯入れを残し、ほかを作り直した新しい計画が返る */
+export interface ReplanInput {
+  /** 0〜10。省略すると湯入れ条件の fixed_working_days(既定 2) */
+  horizon_working_days?: number | null;
+  /** 省略すると今日。これより前の湯入れは済みとみなす */
+  as_of?: string | null;
+  /** 省略すると元の計画の period_to */
+  period_to?: string | null;
+  note?: string | null;
 }
 
 export interface Adjustment {
@@ -244,6 +273,7 @@ export interface Api {
   previewAdjustment(planId: number, input: AdjustmentInput, signal?: AbortSignal): Promise<Plan>;
   createAdjustment(planId: number, input: AdjustmentInput): Promise<Plan>;
   confirmPlan(planId: number, note: string | null): Promise<Plan>;
+  replanPlan(planId: number, input: ReplanInput): Promise<Plan>;
 }
 
 /** ローカルサーバーのアプリ API を呼ぶ。 */
@@ -303,5 +333,8 @@ export class HttpApi implements Api {
   }
   confirmPlan(planId: number, note: string | null): Promise<Plan> {
     return this.request("POST", `/plans/${planId}/confirm`, { note });
+  }
+  replanPlan(planId: number, input: ReplanInput): Promise<Plan> {
+    return this.request("POST", `/plans/${planId}/replan`, input);
   }
 }

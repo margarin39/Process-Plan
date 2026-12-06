@@ -23,6 +23,7 @@ OUT = ROOT / "ui/src/mock/fixture.ts"
 
 CAL_FROM = date(2027, 1, 1)
 CAL_TO = date(2027, 3, 31)
+TODAY = date(2027, 2, 10)  # モックの「今日」(再計算の as_of の既定)
 OVERRIDES = {
     date(2027, 2, 13): {"is_working": True, "pour_count": None, "reason": "繁忙期のため土曜稼働"},
     date(2027, 2, 20): {"is_working": True, "pour_count": None, "reason": "繁忙期のため土曜稼働"},
@@ -88,8 +89,17 @@ def main() -> int:
         days.append({"date": d.isoformat(), "holiday_name": JP_HOLIDAYS.get(d), "override": ov})
         d += timedelta(days=1)
 
+    # 計画を作った後に入った急な注文(再計算の確かめ用)。部品は既存のものを使う
+    rush_part = sorted(parts.values(), key=lambda p: (-p["weight_g"], p["part_id"]))[0]
+    orders.append({
+        "id": len(orders) + 1, "code": "RUSH01", "part_id": part_ids[rush_part["part_id"]],
+        "part_code": rush_part["part_id"], "part_name": rush_part["name"], "weight_g": rush_part["weight_g"],
+        "quantity": 4, "due_date": "2027-02-15", "added_after_plan": True,
+    })
+
     fixture = {
         "source": "testdata/engine/calendar_busy.plan_request.json",
+        "today": TODAY.isoformat(),
         "settings": {
             "pour_capacity_kg": cap / 1000, "min_fill_kg": min_fill / 1000,
             "unit_price_yen_per_kg": req["pricing"]["unit_price_yen_per_kg"],
