@@ -5,7 +5,7 @@
 | PPOS_DATABASE_URL | (なし。libpq の PGHOST などを使う) | PostgreSQL の接続文字列 |
 | PPOS_ENGINE | ppos-engine | エンジンの実行ファイル |
 | PPOS_ENGINE_TIMEOUT_S | 120 | エンジン1回の待ち時間の上限(秒) |
-| PPOS_MAX_ITERATIONS | 200000 | エンジンの改善の反復回数(E2 が既定値を決めたら合わせる) |
+| PPOS_MAX_ITERATIONS | 10000000 | エンジンの改善の反復回数(E2 の推奨値。上限の規模で約 2 秒) |
 | PPOS_RANDOM_SEED | 12345 | エンジンの乱数の種(固定) |
 | PPOS_TIMEZONE | Asia/Tokyo | 記録の日付(出力の期間)を決めるタイムゾーン |
 """
@@ -25,7 +25,7 @@ class Config:
     database_url: str = ""
     engine_cmd: list[str] = field(default_factory=lambda: ["ppos-engine"])
     engine_timeout_s: float = 120.0
-    max_iterations: int = 200000
+    max_iterations: int = 10000000
     random_seed: int = 12345
     timezone: str = "Asia/Tokyo"
     weights: dict = field(default_factory=lambda: dict(DEFAULT_WEIGHTS))

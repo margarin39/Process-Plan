@@ -60,7 +60,7 @@ def late_days(req, due: str, day: str) -> int:
     return sum(1 for w in req["working_days"] if due < w <= day)
 
 
-def evaluate_schedule(req, parts, slots, weights):
+def evaluate_schedule(req, parts, slots, weights, fixed_lots=frozenset()):
     """slots: [{date, pour_index, lot_id, items[{order_id, quantity}]}] → (schedule, orders, unassigned, evaluation)"""
     cons, pricing = req["constraints"], req["pricing"]
     cap = cons["pour_capacity_g"]
@@ -85,7 +85,7 @@ def evaluate_schedule(req, parts, slots, weights):
         if not items:
             continue
         rem = max(cap - total, 0)
-        schedule.append({"date": s["date"], "pour_index": s["pour_index"], "fixed": False,
+        schedule.append({"date": s["date"], "pour_index": s["pour_index"], "fixed": s["lot_id"] in fixed_lots,
                          "lot": {"lot_id": s["lot_id"], "items": items, "total_g": total, "remainder_g": rem,
                                  "earliest_due_date": min(orders[i["order_id"]]["due_date"] for i in items)},
                          "remainder_rate": rate6(rem, cap), "late_items": late,
@@ -123,10 +123,40 @@ def evaluate_schedule(req, parts, slots, weights):
     return schedule, order_rows, evaluation
 
 
+def fixed_slots(req, parts):
+    """fixed_pours を検査し、(固定の並び, 使った枠, 受注ごとの固定の個数) を返す(エンジン契約 v0.3.0)。"""
+    cons = req["constraints"]
+    avail = {d["date"]: d["pour_count"] for d in req["available_days"]}
+    orders = {o["order_id"]: o for o in req["orders"]}
+    placed, used, qty, ids = [], set(), {}, set()
+    for n, fp in enumerate(req.get("fixed_pours", []), start=1):
+        slot = (fp["date"], fp["pour_index"])
+        total = 0
+        for it in fp["items"]:
+            o = orders.get(it["order_id"])
+            if o is None:
+                error("INVALID_FIXED_POUR", f"unknown order {it['order_id']}", req["request_id"])
+            total += parts[o["part_id"]]["weight_g"] * it["quantity"]
+            qty[o["order_id"]] = qty.get(o["order_id"], 0) + it["quantity"]
+        if slot in used or fp["pour_index"] > avail.get(fp["date"], 0) \
+                or not cons["min_fill_g"] <= total <= cons["pour_capacity_g"]:
+            error("INVALID_FIXED_POUR", f"bad fixed pour {slot}", req["request_id"])
+        used.add(slot)
+        lot_id = fp.get("lot_id") or f"F{n:04d}"
+        ids.add(lot_id)
+        placed.append({"date": fp["date"], "pour_index": fp["pour_index"], "lot_id": lot_id,
+                       "items": [dict(it) for it in fp["items"]]})
+    for oid, q in qty.items():
+        if q > orders[oid]["quantity"]:
+            error("INVALID_FIXED_POUR", f"fixed quantity over order {oid}", req["request_id"])
+    return placed, used, qty, ids
+
+
 def greedy(req, parts):
     cons = req["constraints"]
     cap, lo = cons["pour_capacity_g"], cons["min_fill_g"]
-    remaining = {o["order_id"]: o["quantity"] for o in req["orders"]}
+    fixed, used, fixed_qty, fixed_ids = fixed_slots(req, parts)
+    remaining = {o["order_id"]: o["quantity"] - fixed_qty.get(o["order_id"], 0) for o in req["orders"]}
     by_due = sorted(req["orders"], key=lambda o: (o["due_date"], o["order_id"]))
     lots, cannot = [], []
     while any(remaining.values()):
@@ -144,11 +174,16 @@ def greedy(req, parts):
             cannot = [o for o in by_due if remaining[o["order_id"]]]
             break
         lots.append(items)
-    slots = [(d["date"], i) for d in req["available_days"] for i in range(1, d["pour_count"] + 1)]
-    placed, no_day = [], []
+    slots = [(d["date"], i) for d in req["available_days"] for i in range(1, d["pour_count"] + 1)
+             if (d["date"], i) not in used]
+    placed, no_day = list(fixed), []
+    k = 0
     for n, items in enumerate(lots):
         if n < len(slots):
-            placed.append({"date": slots[n][0], "pour_index": slots[n][1], "lot_id": f"L{n + 1:04d}", "items": items})
+            k += 1
+            while f"L{k:04d}" in fixed_ids:
+                k += 1
+            placed.append({"date": slots[n][0], "pour_index": slots[n][1], "lot_id": f"L{k:04d}", "items": items})
         else:
             no_day += items
     unassigned = []
@@ -189,7 +224,8 @@ def result(req, schedule, orders, unassigned, evaluation, baseline, stopped_by, 
 def cmd_plan(req):
     parts = check_request(req)
     placed, un = greedy(req, parts)
-    schedule, orders, ev = evaluate_schedule(req, parts, placed, req["settings"]["weights"])
+    fixed_ids = {p["lot_id"] for p in fixed_slots(req, parts)[0]}
+    schedule, orders, ev = evaluate_schedule(req, parts, placed, req["settings"]["weights"], fixed_ids)
     out(result(req, schedule, orders, unassigned_rows(parts, un), ev, ev, "converged", []))
 
 
@@ -229,13 +265,28 @@ def cmd_evaluate(body):
     for oid, q in totals.items():
         if q > orders[oid]["quantity"]:
             violations.append({"code": "QUANTITY_MISMATCH", "message": "scheduled more than ordered", "order_id": oid})
-    schedule, order_rows, ev = evaluate_schedule(req, parts, body["schedule"], req["settings"]["weights"])
+    # 固定の湯入れ(v0.3.0): 同じ枠に同じ中身で残っていれば fixed、そうでなければ FIXED_POUR_CHANGED
+    by_slot = {(s["date"], s["pour_index"]): s for s in body["schedule"]}
+    kept = set()
+    for fp in req.get("fixed_pours", []):
+        s = by_slot.get((fp["date"], fp["pour_index"]))
+        same = s is not None and sorted((i["order_id"], i["quantity"]) for i in s["items"]) == \
+            sorted((i["order_id"], i["quantity"]) for i in fp["items"])
+        if same:
+            kept.add(s["lot_id"])
+        else:
+            v = {"code": "FIXED_POUR_CHANGED", "message": "fixed pour changed", "date": fp["date"],
+                 "pour_index": fp["pour_index"]}
+            if fp.get("lot_id"):
+                v["lot_id"] = fp["lot_id"]
+            violations.append(v)
+    schedule, order_rows, ev = evaluate_schedule(req, parts, body["schedule"], req["settings"]["weights"], kept)
     un = []
     for o in order_rows:
         if o["unassigned_quantity"]:
             un.append((orders[o["order_id"]], o["unassigned_quantity"], "CANNOT_FILL"))
     placed, _ = greedy(req, parts)
-    _, _, base = evaluate_schedule(req, parts, placed, req["settings"]["weights"])
+    _, _, base = evaluate_schedule(req, parts, placed, req["settings"]["weights"], frozenset())
     out(result(req, schedule, order_rows, unassigned_rows(parts, un), ev, base, "not_optimized", violations))
 
 

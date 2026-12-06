@@ -45,6 +45,10 @@ COLUMNS: list[tuple[str, str, str, str]] = [
     ("plan_runs.csv", "adjustment_count", "回", "手直しの回数"),
     ("plan_runs.csv", "confirmed_version", "", "確定した版(空欄 = 確定していない)"),
     ("plan_runs.csv", "note", "", "計画を作るときのメモ"),
+    ("plan_runs.csv", "base_plan_id", "", "再計算の元にした計画の ID(空欄 = 再計算でない)"),
+    ("plan_runs.csv", "as_of", "日付", "再計算の基準日(この日より前の湯入れは済み)"),
+    ("plan_runs.csv", "fixed_until", "日付", "再計算で直近として固定した最後の日"),
+    ("plan_runs.csv", "fixed_pour_count", "回", "再計算で固定した湯入れの数"),
     ("plan_lots.csv", "plan_id", "", "計画作成の ID"),
     ("plan_lots.csv", "version", "", "版(0 = エンジンの出力、1〜 = 手直し後)"),
     ("plan_lots.csv", "date", "日付", "湯入れの日"),
@@ -56,6 +60,8 @@ COLUMNS: list[tuple[str, str, str, str]] = [
     ("plan_lots.csv", "has_late", "", "納期を過ぎる部品を含むか(true/false)"),
     ("plan_lots.csv", "remelt_amount_yen", "円", "再溶解に回る金額"),
     ("plan_lots.csv", "loss_amount_yen", "円", "損失額"),
+    ("plan_lots.csv", "fixed", "", "再計算で固定した湯入れか(true/false)"),
+    ("plan_lots.csv", "locked", "", "その版で鍵が付いていたか(true/false)"),
     ("plan_items.csv", "plan_id", "", "計画作成の ID"),
     ("plan_items.csv", "version", "", "版"),
     ("plan_items.csv", "lot_no", "", "湯入れの番号(空欄 = 計画に入らなかった部品)"),
@@ -134,7 +140,8 @@ def _eval_cols(e: dict) -> dict:
             "remelt_amount_yen": e["money"]["remelt_amount_yen"], "loss_amount_yen": e["money"]["loss_amount_yen"]}
 
 
-def _lots_and_items(plan_id: int, version: int, result: dict, m: Masters, req: dict) -> tuple[list, list]:
+def _lots_and_items(plan_id: int, version: int, result: dict, m: Masters, req: dict,
+                    locks: set[str]) -> tuple[list, list]:
     lots, items = [], []
     for s in result["schedule"]:
         lot = s["lot"]
@@ -142,7 +149,8 @@ def _lots_and_items(plan_id: int, version: int, result: dict, m: Masters, req: d
         lots.append({"plan_id": plan_id, "version": version, "date": s["date"], "pour_index": s["pour_index"],
                      "lot_no": lot["lot_id"], "total_kg": g_to_kg(lot["total_g"]), "remainder_kg": g_to_kg(lot["remainder_g"]),
                      "remainder_rate": s["remainder_rate"], "has_late": bool(s["late_items"]),
-                     "remelt_amount_yen": s["money"]["remelt_amount_yen"], "loss_amount_yen": s["money"]["loss_amount_yen"]})
+                     "remelt_amount_yen": s["money"]["remelt_amount_yen"], "loss_amount_yen": s["money"]["loss_amount_yen"],
+                     "fixed": bool(s.get("fixed", False)), "locked": lot["lot_id"] in locks})
         for it in lot["items"]:
             items.append(_item_row(plan_id, version, it, m, req, lot_no=lot["lot_id"], date=s["date"],
                                    pour_index=s["pour_index"], late_days=late.get(it["order_id"], 0)))
@@ -180,7 +188,9 @@ def build_zip(conn, start: date, end: date) -> bytes:
                "unit_price_yen_per_kg": req["pricing"]["unit_price_yen_per_kg"],
                "remelt_loss_rate": req["pricing"]["remelt_loss_rate"], "order_count": len(req["orders"]),
                "available_day_count": len(req["available_days"]), "elapsed_ms": run["elapsed_ms"],
-               "adjustment_count": len(adjs), "confirmed_version": conf["version"] if conf else None, "note": run["note"]}
+               "adjustment_count": len(adjs), "confirmed_version": conf["version"] if conf else None, "note": run["note"],
+               "base_plan_id": run["base_plan_run_id"], "as_of": run["as_of"], "fixed_until": run["fixed_until"],
+               "fixed_pour_count": len(req.get("fixed_pours", []))}
         if ok:
             res = run["engine_response"]
             row.update(_eval_cols(res["evaluation"]))
@@ -191,7 +201,7 @@ def build_zip(conn, start: date, end: date) -> bytes:
         m = Masters(run)
         ps = PlanState(run, adjs, conf)
         for v in range(0, ps.version + 1):
-            lots, items = _lots_and_items(pid, v, ps.result(v), m, req)
+            lots, items = _lots_and_items(pid, v, ps.result(v), m, req, ps.locked(v))
             out["plan_lots.csv"] += lots
             out["plan_items.csv"] += items
         for a in adjs:

@@ -75,6 +75,7 @@ class App:
             R("POST", r"/plans/(\d+)/adjustments", self.create_adjustment),
             R("POST", r"/plans/(\d+)/adjustments/preview", self.preview_adjustment),
             R("POST", r"/plans/(\d+)/confirm", self.confirm),
+            R("POST", r"/plans/(\d+)/replan", self.replan),
             R("POST", r"/plans/(\d+)/notes", self.add_note),
             R("GET", r"/exports/records\.zip", self.export_records),
         ]
@@ -244,6 +245,9 @@ class App:
 
     def confirm(self, q, b, pid):
         return 200, plans.confirm_plan(self.db, int(pid), b), "json"
+
+    def replan(self, q, b, pid):
+        return 201, plans.replan(self.db, self.engine, self.cfg, int(pid), b), "json"
 
     def add_note(self, q, b, pid):
         return 201, self._tx(plans.add_note, int(pid), b), "json"

@@ -39,6 +39,10 @@ ZIP の中の `columns.csv` にも同じ定義を入れる。この文書は `py
 | adjustment_count | 回 | 手直しの回数 |
 | confirmed_version |  | 確定した版(空欄 = 確定していない) |
 | note |  | 計画を作るときのメモ |
+| base_plan_id |  | 再計算の元にした計画の ID(空欄 = 再計算でない) |
+| as_of | 日付 | 再計算の基準日(この日より前の湯入れは済み) |
+| fixed_until | 日付 | 再計算で直近として固定した最後の日 |
+| fixed_pour_count | 回 | 再計算で固定した湯入れの数 |
 
 ## plan_lots.csv
 
@@ -55,6 +59,8 @@ ZIP の中の `columns.csv` にも同じ定義を入れる。この文書は `py
 | has_late |  | 納期を過ぎる部品を含むか(true/false) |
 | remelt_amount_yen | 円 | 再溶解に回る金額 |
 | loss_amount_yen | 円 | 損失額 |
+| fixed |  | 再計算で固定した湯入れか(true/false) |
+| locked |  | その版で鍵が付いていたか(true/false) |
 
 ## plan_items.csv
 
