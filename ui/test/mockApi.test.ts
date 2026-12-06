@@ -81,3 +81,27 @@ test("湯入れの遅れの数え上げ", () => {
   const base = { order_id: 1, order_code: "A", part_code: "P", part_name: "p", quantity: 1, weight_kg: 1, due_date: "2027-02-08" };
   assert.deepEqual(lateSummary([{ ...base, late_days: 0 }, { ...base, late_days: 3 }, { ...base, late_days: 1 }]), { count: 2, maxDays: 3 });
 });
+
+test("計画に入らなかった部品を空いた枠へ入れると、未割付が減り新しい湯入れができる(v0.2.1)", async () => {
+  const api = new MockApi(FIXTURE, { now: fixed });
+  const before = await api.getPlan(1);
+  const u = before.unassigned.find((x) => x.reason === "NO_AVAILABLE_DAY")!;
+  const after = await api.createAdjustment(1, {
+    kind: "move_item",
+    base_version: 0,
+    move_item: { order_id: u.order_id, quantity: u.quantity, from_lot_no: null, to_new_pour: { date: "2027-02-27", pour_index: 1 } },
+    reason: "土曜に入れる",
+  });
+  assert.equal(after.pours.length, before.pours.length + 1);
+  assert.ok(!after.unassigned.some((x) => x.order_id === u.order_id && x.reason === u.reason));
+  // 数量は変わらない(不変条件 2)
+  for (const o of after.orders) assert.equal(o.scheduled_quantity + o.unassigned_quantity, o.quantity);
+  // 下限に届かない・土曜(休み)なので直すところに出る
+  assert.ok(after.violations.some((v) => v.code === "LOT_OUT_OF_RANGE"));
+  assert.ok(after.violations.some((v) => v.code === "DAY_NOT_AVAILABLE"));
+  // 未割付より多くは入れられない
+  await assert.rejects(
+    api.previewAdjustment(1, { kind: "move_item", move_item: { order_id: u.order_id, quantity: 1, from_lot_no: null, to_lot_no: after.pours[0]!.lot_no }, reason: null }),
+    (e: unknown) => e instanceof ApiError && e.status === 422,
+  );
+});

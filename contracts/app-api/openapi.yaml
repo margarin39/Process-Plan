@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ProcessPlanningOS アプリ API
-  version: 0.2.0
+  version: 0.2.1
   description: |
     アプリ層(Python ローカルサーバー)が UI に出す API の契約案。提供: アプリ層担当 / 使う側: UI 担当。
 
@@ -9,10 +9,11 @@ info:
     - 単位: 重量は kg(小数 3 桁まで = g 単位)、金額は円(整数)、率は 0〜1 の小数。日付は YYYY-MM-DD。
       エンジン契約の g とは、アプリ層が変換する。
     - 一覧は `limit`(既定 50、最大 500)と `offset` でページングし、`{items, total, limit, offset}` で返す。
-    - エラーは常に `Error` の形。`message` は画面にそのまま出せる日本語。
+    - エラーは常に `Error` の形。`message` は画面にそのまま出せる日本語。一覧系の limit・offset・日付などの書式が悪ければ 422。
     - 計算(ロット編成、割り付け、評価、金額)はエンジンが行い、UI は表示だけする。
     - 計画の手直しは、Outlook の予定表のようなカレンダー上で湯入れや部品をドラッグして行う(オーナー決定 2026-12-06)。
       ドラッグ中は `POST /plans/{plan_id}/adjustments/preview` で結果を確かめ、離したら `POST /plans/{plan_id}/adjustments` で記録する。
+      計画に入らなかった部品(unassigned)も、カレンダーの湯入れや空いた枠へドラッグして入れられる(move_item の from_lot_no = null。オーナー決定 2026-12-06、v0.2.1)。
       1回の湯入れが下限〜上限を外れる手直しも記録でき、`violations` に出る。violations が残っている計画は確定できない。
     - 同じ入力からは毎回同じ計画が出る(エンジンは時間ではなく反復回数で打ち切る)。
     - 遅れ日数は稼働日で数える(土日祝とブロックした日は数えず、ブロック解除した土曜は数える)。
@@ -71,6 +72,7 @@ paths:
                   - type: object
                     properties:
                       items: { type: array, items: { $ref: "#/components/schemas/Part" } }
+        "422": { $ref: "#/components/responses/ValidationError" }
     post:
       tags: [parts]
       operationId: createPart
@@ -152,6 +154,7 @@ paths:
                   - type: object
                     properties:
                       items: { type: array, items: { $ref: "#/components/schemas/Order" } }
+        "422": { $ref: "#/components/responses/ValidationError" }
     post:
       tags: [orders]
       operationId: createOrder
@@ -221,7 +224,7 @@ paths:
         - name: plan_id
           in: query
           required: false
-          description: 指定すると、その計画(下書きを含む、最新の版)の湯入れを pours に入れる。省略すると確定した計画の湯入れだけ
+          description: 指定すると、その計画(下書きを含む、最新の版)の湯入れを pours に入れる。省略すると確定した計画の湯入れだけ。存在しなければ 404
           schema: { type: integer }
       responses:
         "200":
@@ -234,6 +237,7 @@ paths:
                 properties:
                   days: { type: array, items: { $ref: "#/components/schemas/CalendarDay" } }
         "422": { $ref: "#/components/responses/ValidationError" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /calendar/{date}:
     parameters:
       - name: date
@@ -287,6 +291,7 @@ paths:
                 required: [items]
                 properties:
                   items: { type: array, items: { $ref: "#/components/schemas/Holiday" } }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /holidays/{date}:
     parameters:
       - name: date
@@ -393,6 +398,7 @@ paths:
                   - type: object
                     properties:
                       items: { type: array, items: { $ref: "#/components/schemas/PlanSummary" } }
+        "422": { $ref: "#/components/responses/ValidationError" }
     post:
       tags: [plans]
       operationId: createPlan
@@ -649,7 +655,7 @@ components:
         app_version: { type: string }
         engine_version: { type: string }
         schema_version: { type: string }
-        api_version: { type: string, const: 0.2.0 }
+        api_version: { type: string, const: 0.2.1 }
     Page:
       type: object
       required: [items, total, limit, offset]
@@ -980,7 +986,8 @@ components:
       description: |
         カレンダー上の操作1回分。ドラッグの種類に対応する:
         湯入れのブロックを別の日・回へ動かす = move_pour、2つの湯入れを入れ替える = swap_pours、
-        湯入れの中の部品を別の湯入れ(または空いた枠に作る新しい湯入れ)へ動かす = move_item、元に戻す = revert。
+        湯入れの中の部品を別の湯入れ(または空いた枠に作る新しい湯入れ)へ動かす = move_item、
+        計画に入らなかった部品(unassigned)を湯入れや空いた枠へ入れる = move_item(from_lot_no = null)、元に戻す = revert。
       required: [kind, reason]
       additionalProperties: false
       properties:
@@ -988,12 +995,15 @@ components:
         base_version: { type: integer, minimum: 0, description: 手直しの元にした版。現在の版と違えば 409 }
         move_item:
           type: object
-          required: [order_id, quantity, from_lot_no]
-          description: "kind=move_item: 部品を別の湯入れへ移す。to_lot_no か to_new_pour のどちらか一方を指定する。移した結果、元の湯入れが空になれば消える"
+          required: [order_id, quantity]
+          description: |
+            kind=move_item: 部品を別の湯入れへ移す。to_lot_no か to_new_pour のどちらか一方を指定する。移した結果、元の湯入れが空になれば消える。
+            from_lot_no が null(または省略)なら、計画に入らなかった部品(unassigned)から入れる。quantity はその受注の未割付の数以下(超えると 422)。
+            アプリ層は移した部品を schedule に足してエンジンの evaluate を呼ぶ(未割付は受注の数と schedule の差としてエンジンが出し直す。エンジン契約は変わらない)。
           properties:
             order_id: { type: integer }
             quantity: { type: integer, minimum: 1 }
-            from_lot_no: { type: string }
+            from_lot_no: { type: [string, "null"], description: "移す元の湯入れ。null なら未割付から(v0.2.1)" }
             to_lot_no: { type: [string, "null"] }
             to_new_pour:
               type: [object, "null"]
