@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.2.0",
+  "contract_version": "0.3.0",
   "request_id": "example-tiny",
   "status": "ok",
   "engine": {
@@ -10,6 +10,7 @@
   "schedule": [
     {
       "date": "2027-01-04",
+      "fixed": false,
       "pour_index": 1,
       "lot": {
         "lot_id": "L0001",
@@ -34,6 +35,7 @@
     },
     {
       "date": "2027-01-05",
+      "fixed": false,
       "pour_index": 1,
       "lot": {
         "lot_id": "L0002",

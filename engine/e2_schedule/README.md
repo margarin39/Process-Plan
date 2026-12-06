@@ -20,6 +20,11 @@
   max(200,000, max_iterations ÷ 4) 回更新されなかったとき(`converged`)。**時間では止めない**。
 - 乱数: 自前の splitmix64(`settings.random_seed`)。標準ライブラリの分布は使わない。
 
+## 固定の湯入れ(v0.3.0 `fixed_pours`)
+
+固定の湯入れの枠は探索から外し(`free_slots`)、結果に同じ中身で足す(`fixed = true`)。E1 は固定分を引いた数量だけを詰める。
+比較基準も固定分をそのまま使い、残りを空いた枠に先頭から並べる。
+
 ## 決定性
 
 同じ入力からは `stats.elapsed_ms` を除いてバイト列まで同じ出力になる。整数だけで判定し、率(小数 6 桁)も整数で丸めて書き出す。
@@ -45,5 +50,5 @@
 ## evaluate(手直しの検証)
 
 範囲外などはエラーにせず `violations` に出す(終了コード 0)。並びは湯入れの枠の昇順で、各湯入れについて
-DAY_NOT_AVAILABLE / POUR_SLOT_FULL → DUPLICATE_SLOT → UNKNOWN_ORDER → LOT_OUT_OF_RANGE、最後に受注ごとの QUANTITY_MISMATCH。
+DAY_NOT_AVAILABLE / POUR_SLOT_FULL → DUPLICATE_SLOT → UNKNOWN_ORDER → LOT_OUT_OF_RANGE、次に固定の湯入れごとの FIXED_POUR_CHANGED、最後に受注ごとの QUANTITY_MISMATCH。
 不明な受注の部品はロットの合計に入れず、部品がすべて不明な湯入れは計画に入れない。

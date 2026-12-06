@@ -131,7 +131,6 @@ public:
     // 最良の状態を結果にする
     void result(ScheduleResult& r) const {
         r.placements.clear();
-        std::size_t n = 0;
         bool free_slot = false;
         for (std::size_t s = 0; s < best_lot_.size(); ++s) {
             if (best_lot_[s].items.empty()) {
@@ -140,8 +139,9 @@ public:
             }
             Lot lot = best_lot_[s];
             normalize_lot(req_, lot);
-            r.placements.push_back(Placement{slots_[s].date, slots_[s].pour_index, lot_id('L', ++n), std::move(lot)});
+            r.placements.push_back(Placement{slots_[s].date, slots_[s].pour_index, "", std::move(lot), false});
         }
+        add_fixed_and_number(req_, r.placements, 'L');
         r.unassigned = best_pool_;
         std::int64_t pool_g = 0;
         for (std::size_t o = 0; o < n_orders_; ++o) pool_g += best_pool_[o] * req_.orders[o].unit_g;
@@ -459,7 +459,8 @@ private:
 }  // namespace
 
 ScheduleResult schedule_and_improve(const PlanRequest& req, const e1::LotSet& set) {
-    const std::vector<Slot> slots = expand_slots(req);
+    // 固定の湯入れ(fixed_pours)の枠は使わない。固定分は結果に足す
+    const std::vector<Slot> slots = free_slots(req);
     Search search(req, slots);
 
     // 出発点: E1 のロットを並びのまま置いたものと、比較基準のうちよい方(比較基準より悪い計画を返さないため)
@@ -550,14 +551,18 @@ e1::LotSet parse_lot_set(const PlanRequest& req, const json::Value& v, const std
     };
 
     e1::LotSet set;
-    std::vector<std::int64_t> placed(req.orders.size(), 0);
+    // 固定の湯入れの分も数える(lots + unassigned + fixed_pours = quantity)
+    std::vector<std::int64_t> fixed(req.orders.size(), 0);
+    for (const auto& f : req.fixed_pours)
+        for (const auto& [o, q] : f.items) fixed[static_cast<std::size_t>(o)] += q;
+    std::vector<std::int64_t> placed = fixed;
     set.lots = read_lots(check::field(v, "lots", P), P + "/lots", placed);
     set.unassigned = read_unassigned(check::field(v, "unassigned", P), P + "/unassigned", placed);
     check_conservation(placed, P);
     const std::string bp = P + "/baseline";
     const json::Value& b = check::object(check::field(v, "baseline", P), bp);
     check::only_keys(b, {"lots", "unassigned"}, bp);
-    std::vector<std::int64_t> bplaced(req.orders.size(), 0);
+    std::vector<std::int64_t> bplaced = fixed;
     set.baseline_lots = read_lots(check::field(b, "lots", bp), bp + "/lots", bplaced);
     set.baseline_unassigned = read_unassigned(check::field(b, "unassigned", bp), bp + "/unassigned", bplaced);
     check_conservation(bplaced, bp);

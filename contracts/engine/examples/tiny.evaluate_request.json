@@ -1,7 +1,7 @@
 {
-  "contract_version": "0.2.0",
+  "contract_version": "0.3.0",
   "request": {
-    "contract_version": "0.2.0",
+    "contract_version": "0.3.0",
     "request_id": "example-tiny",
     "constraints": {
       "pour_capacity_g": 120000,

@@ -123,7 +123,7 @@ PlanRequest parse_plan_request(const json::Value& v, const std::string& P) {
     check::object(v, P);
     check::only_keys(v,
                      {"contract_version", "request_id", "constraints", "parts", "orders", "available_days",
-                      "working_days", "pricing", "settings"},
+                      "working_days", "pricing", "settings", "fixed_pours"},
                      P);
     check_contract_version(v, P);
     PlanRequest req;
@@ -272,7 +272,92 @@ PlanRequest parse_plan_request(const json::Value& v, const std::string& P) {
         req.max_iterations =
             check::integer(check::field(s, "max_iterations", sp), sp + "/max_iterations", 0, kInt64Max);
     }
+
+    // fixed_pours(省略可。v0.3.0)
+    if (const json::Value* fp = v.find("fixed_pours")) {
+        const std::string fpp = P + "/fixed_pours";
+        const json::Array& arr = check::array(*fp, fpp);
+        std::vector<std::int64_t> used(req.orders.size(), 0);
+        std::set<std::pair<std::string, int>> slots;
+        std::set<std::string> lot_ids;
+        for (std::size_t i = 0; i < arr.size(); ++i) {
+            const std::string pp = fpp + "/" + std::to_string(i);
+            const json::Value& f = check::object(arr[i], pp);
+            check::only_keys(f, {"date", "pour_index", "lot_id", "items"}, pp);
+            FixedPour pour;
+            pour.date = check::date(check::field(f, "date", pp), pp + "/date");
+            pour.pour_index = static_cast<int>(check::integer(check::field(f, "pour_index", pp), pp + "/pour_index", 1, 10));
+            if (const json::Value* lid = f.find("lot_id")) {
+                pour.lot_id = check::id(*lid, pp + "/lot_id");
+                if (!lot_ids.insert(pour.lot_id).second) {
+                    throw EngineError("INVALID_FIXED_POUR", "two fixed pours use lot_id " + pour.lot_id, pp + "/lot_id");
+                }
+            }
+            auto day = std::find_if(req.available_days.begin(), req.available_days.end(),
+                                    [&](const AvailableDay& d) { return d.date == pour.date; });
+            if (day == req.available_days.end() || pour.pour_index > day->pour_count) {
+                throw EngineError("INVALID_FIXED_POUR",
+                                  "fixed pour " + pour.date + " #" + std::to_string(pour.pour_index) +
+                                      " is not an available pour slot",
+                                  pp);
+            }
+            if (!slots.insert({pour.date, pour.pour_index}).second) {
+                throw EngineError("INVALID_FIXED_POUR",
+                                  "two fixed pours use " + pour.date + " #" + std::to_string(pour.pour_index), pp);
+            }
+            const json::Array& items = check::array(check::field(f, "items", pp), pp + "/items");
+            if (items.empty()) throw EngineError("SCHEMA_VIOLATION", pp + "/items: must not be empty", pp + "/items");
+            std::int64_t total = 0;
+            for (std::size_t j = 0; j < items.size(); ++j) {
+                const std::string ip = pp + "/items/" + std::to_string(j);
+                const json::Value& it = check::object(items[j], ip);
+                check::only_keys(it, {"order_id", "quantity"}, ip);
+                const std::string& oid = check::id(check::field(it, "order_id", ip), ip + "/order_id");
+                const std::int64_t q = check::integer(check::field(it, "quantity", ip), ip + "/quantity", 1, 1000000000);
+                const int o = req.order_index(oid);
+                if (o < 0) throw EngineError("UNKNOWN_ORDER", "fixed pour refers to unknown order " + oid, ip + "/order_id");
+                auto uo = static_cast<std::size_t>(o);
+                used[uo] += q;
+                if (used[uo] > req.orders[uo].quantity) {
+                    throw EngineError("INVALID_FIXED_POUR",
+                                      "fixed pours hold more of order " + oid + " than its quantity " +
+                                          std::to_string(req.orders[uo].quantity),
+                                      ip + "/quantity");
+                }
+                auto found = std::find_if(pour.items.begin(), pour.items.end(), [&](const auto& x) { return x.first == o; });
+                if (found == pour.items.end()) pour.items.emplace_back(o, q);
+                else found->second += q;
+                total += q * req.orders[uo].unit_g;
+            }
+            if (!is_lot_total_in_range(total, req.constraints)) {
+                throw EngineError("INVALID_FIXED_POUR",
+                                  "fixed pour " + pour.date + " #" + std::to_string(pour.pour_index) + " total " +
+                                      std::to_string(total) + " g is outside [" + std::to_string(req.constraints.min_fill_g) +
+                                      ", " + std::to_string(req.constraints.pour_capacity_g) + "]",
+                                  pp);
+            }
+            req.fixed_pours.push_back(std::move(pour));
+        }
+    }
     return req;
+}
+
+std::vector<Slot> free_slots(const PlanRequest& req) {
+    std::vector<Slot> out;
+    for (const auto& s : expand_slots(req)) {
+        bool fixed = false;
+        for (const auto& f : req.fixed_pours) fixed = fixed || (f.date == s.date && f.pour_index == s.pour_index);
+        if (!fixed) out.push_back(s);
+    }
+    return out;
+}
+
+std::vector<std::int64_t> unfixed_quantities(const PlanRequest& req) {
+    std::vector<std::int64_t> q(req.orders.size());
+    for (std::size_t i = 0; i < req.orders.size(); ++i) q[i] = req.orders[i].quantity;
+    for (const auto& f : req.fixed_pours)
+        for (const auto& [o, n] : f.items) q[static_cast<std::size_t>(o)] -= n;
+    return q;
 }
 
 std::vector<Slot> expand_slots(const PlanRequest& req) {

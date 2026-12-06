@@ -1,0 +1,169 @@
+{
+  "contract_version": "0.3.0",
+  "request_id": "example-tiny-replan",
+  "status": "ok",
+  "engine": {
+    "name": "ppos-engine",
+    "version": "0.0.0-example",
+    "build": "example"
+  },
+  "schedule": [
+    {
+      "date": "2027-01-04",
+      "pour_index": 1,
+      "fixed": true,
+      "lot": {
+        "lot_id": "L0001",
+        "items": [
+          {
+            "order_id": "O2",
+            "part_id": "B",
+            "quantity": 2,
+            "weight_g": 38800
+          },
+          {
+            "order_id": "O1",
+            "part_id": "A",
+            "quantity": 2,
+            "weight_g": 80000
+          }
+        ],
+        "total_g": 118800,
+        "remainder_g": 1200,
+        "earliest_due_date": "2027-01-04"
+      },
+      "remainder_rate": 0.01,
+      "late_items": [],
+      "money": {
+        "remelt_amount_yen": 480,
+        "loss_amount_yen": null
+      }
+    },
+    {
+      "date": "2027-01-05",
+      "pour_index": 1,
+      "fixed": false,
+      "lot": {
+        "lot_id": "L0002",
+        "items": [
+          {
+            "order_id": "O4",
+            "part_id": "A",
+            "quantity": 3,
+            "weight_g": 120000
+          }
+        ],
+        "total_g": 120000,
+        "remainder_g": 0,
+        "earliest_due_date": "2027-01-05"
+      },
+      "remainder_rate": 0.0,
+      "late_items": [],
+      "money": {
+        "remelt_amount_yen": 0,
+        "loss_amount_yen": null
+      }
+    }
+  ],
+  "unassigned": [
+    {
+      "order_id": "O3",
+      "part_id": "C",
+      "quantity": 1,
+      "weight_g": 50000,
+      "reason": "CANNOT_FILL"
+    }
+  ],
+  "orders": [
+    {
+      "order_id": "O1",
+      "due_date": "2027-01-05",
+      "quantity": 2,
+      "scheduled_quantity": 2,
+      "unassigned_quantity": 0,
+      "completion_date": "2027-01-04",
+      "late_days": 0
+    },
+    {
+      "order_id": "O2",
+      "due_date": "2027-01-04",
+      "quantity": 2,
+      "scheduled_quantity": 2,
+      "unassigned_quantity": 0,
+      "completion_date": "2027-01-04",
+      "late_days": 0
+    },
+    {
+      "order_id": "O3",
+      "due_date": "2027-01-06",
+      "quantity": 1,
+      "scheduled_quantity": 0,
+      "unassigned_quantity": 1,
+      "completion_date": null,
+      "late_days": null
+    },
+    {
+      "order_id": "O4",
+      "due_date": "2027-01-05",
+      "quantity": 3,
+      "scheduled_quantity": 3,
+      "unassigned_quantity": 0,
+      "completion_date": "2027-01-05",
+      "late_days": 0
+    }
+  ],
+  "evaluation": {
+    "pour_count": 2,
+    "total_metal_g": 238800,
+    "total_remainder_g": 1200,
+    "remainder_rate": 0.005,
+    "unassigned_g": 50000,
+    "late_order_count": 0,
+    "total_late_days": 0,
+    "max_late_days": 0,
+    "objective": {
+      "unfilled": 50000000000,
+      "lateness": 0,
+      "remainder": 1200,
+      "total": 50000001200
+    },
+    "money": {
+      "remelt_amount_yen": 480,
+      "loss_amount_yen": null
+    }
+  },
+  "baseline": {
+    "evaluation": {
+      "pour_count": 2,
+      "total_metal_g": 238800,
+      "total_remainder_g": 1200,
+      "remainder_rate": 0.005,
+      "unassigned_g": 50000,
+      "late_order_count": 0,
+      "total_late_days": 0,
+      "max_late_days": 0,
+      "objective": {
+        "unfilled": 50000000000,
+        "lateness": 0,
+        "remainder": 1200,
+        "total": 50000001200
+      },
+      "money": {
+        "remelt_amount_yen": 480,
+        "loss_amount_yen": null
+      }
+    }
+  },
+  "difference": {
+    "objective_total": 0,
+    "total_remainder_g": 0,
+    "remelt_amount_yen": 0,
+    "loss_amount_yen": null
+  },
+  "stats": {
+    "elapsed_ms": 1,
+    "iterations": 1000,
+    "stopped_by": "max_iterations"
+  },
+  "violations": []
+}
