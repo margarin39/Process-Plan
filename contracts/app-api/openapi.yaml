@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ProcessPlanningOS アプリ API
-  version: 0.2.1
+  version: 0.3.0
   description: |
     アプリ層(Python ローカルサーバー)が UI に出す API の契約案。提供: アプリ層担当 / 使う側: UI 担当。
 
@@ -17,6 +17,9 @@ info:
       1回の湯入れが下限〜上限を外れる手直しも記録でき、`violations` に出る。violations が残っている計画は確定できない。
     - 同じ入力からは毎回同じ計画が出る(エンジンは時間ではなく反復回数で打ち切る)。
     - 遅れ日数は稼働日で数える(土日祝とブロックした日は数えず、ブロック解除した土曜は数える)。
+    - 急な注文の再計算(オーナー決定 2026-12-06、v0.3.0): `POST /plans/{plan_id}/replan` で、元の計画の湯入れのうち
+      基準日(as_of、既定は今日)から直近 N 稼働日(既定は設定の fixed_working_days = 2)にあるものと、鍵を付けた湯入れを固定し、
+      残りを今の受注で組み直した新しい計画(下書き)を作る。鍵は手直しの lock_pour / unlock_pour で付け外しする。
     - 変更のルール: 形の変更は UI 担当の確認を得てから。廃止は1版前に予告する(組織・指示系統 第4節)。
 servers:
   - url: http://127.0.0.1:8765/api/v1
@@ -520,6 +523,35 @@ paths:
               schema: { $ref: "#/components/schemas/Plan" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+  /plans/{plan_id}/replan:
+    parameters:
+      - $ref: "#/components/parameters/PlanId"
+    post:
+      tags: [plans]
+      operationId: replanPlan
+      description: |
+        急な注文が入ったときの再計算(v0.3.0、オーナー決定 2026-12-06)。この計画(下書き・確定済みのどちらでも。最新の版)をもとに、
+        新しい計画(下書き、version 0、base_plan_id = この計画)を作って 201 で返す。この計画は変えない。
+        - 固定する湯入れ: as_of 以降で、as_of から数えて horizon_working_days 番目の稼働日まで(fixed_until)にあるもの(fixed_reason = HORIZON)と、
+          as_of 以降で鍵の付いたもの(fixed_reason = LOCKED。両方に当たれば LOCKED)。日・回・中身・湯入れの番号(lot_no)は変えない。鍵は新しい計画に引き継ぐ。
+        - as_of より前の湯入れ: この計画が確定済みなら「済み」とみなして受注数量から引く(再計算を重ねたときは前の分も引く)。下書きなら引かない。
+        - 対象の受注: status=open の受注すべてと、固定の湯入れに入っている受注。期間は as_of 〜 period_to。
+        - 鍵の付いた湯入れが期間の外にある、受注の数量が固定の湯入れの個数より少ない、などは 422。
+        - 作成と同じく、エンジンの入力と結果を記録してから返す(記録に失敗したら 500)。
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReplanInput" }
+      responses:
+        "201":
+          description: 再計算した新しい計画
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Plan" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+        "500": { $ref: "#/components/responses/InternalError" }
   /plans/{plan_id}/notes:
     parameters:
       - $ref: "#/components/parameters/PlanId"
@@ -655,7 +687,7 @@ components:
         app_version: { type: string }
         engine_version: { type: string }
         schema_version: { type: string }
-        api_version: { type: string, const: 0.2.1 }
+        api_version: { type: string, const: 0.3.0 }
     Page:
       type: object
       required: [items, total, limit, offset]
@@ -765,7 +797,7 @@ components:
           description: この日の湯入れ(表示用)。plan_id を指定したときはその計画の、省略したときは確定した計画の湯入れ
           items:
             type: object
-            required: [plan_id, plan_state, pour_index, lot_no, total_kg, has_late, has_violation]
+            required: [plan_id, plan_state, pour_index, lot_no, total_kg, has_late, has_violation, locked, fixed]
             properties:
               plan_id: { type: integer }
               plan_state: { type: string, enum: [draft, confirmed] }
@@ -774,6 +806,8 @@ components:
               total_kg: { $ref: "#/components/schemas/Kg" }
               has_late: { type: boolean, description: 納期を過ぎる部品を含むか }
               has_violation: { type: boolean, description: 下限〜上限を外れるなど、確定できない状態か }
+              locked: { type: boolean, description: 鍵が付いているか(再計算で固定する。v0.3.0) }
+              fixed: { type: boolean, description: 再計算で固定した湯入れか(v0.3.0) }
     CalendarOverrideInput:
       type: object
       required: [is_working]
@@ -791,12 +825,13 @@ components:
         is_builtin: { type: boolean, description: 同梱データ由来か }
     PlantSettings:
       type: object
-      required: [pour_capacity_kg, remainder_tolerance_rate, min_fill_kg, default_pours_per_day, updated_at]
+      required: [pour_capacity_kg, remainder_tolerance_rate, min_fill_kg, default_pours_per_day, fixed_working_days, updated_at]
       properties:
         pour_capacity_kg: { $ref: "#/components/schemas/Kg" }
         remainder_tolerance_rate: { type: number, minimum: 0, maximum: 0.5, description: 余りの許容率(既定 0.03) }
         min_fill_kg: { $ref: "#/components/schemas/Kg" }
         default_pours_per_day: { type: integer, minimum: 1, maximum: 10 }
+        fixed_working_days: { type: integer, minimum: 0, maximum: 10, description: 再計算で固定する直近の稼働日数(既定 2。v0.3.0) }
         updated_at: { type: string, format: date-time }
     PlantSettingsInput:
       type: object
@@ -806,6 +841,7 @@ components:
         pour_capacity_kg: { $ref: "#/components/schemas/Kg" }
         remainder_tolerance_rate: { type: number, minimum: 0, maximum: 0.5 }
         default_pours_per_day: { type: integer, minimum: 1, maximum: 10 }
+        fixed_working_days: { type: integer, minimum: 0, maximum: 10, description: 省略したら今の値のまま(v0.3.0) }
         note: { type: [string, "null"], maxLength: 2000 }
     Pricing:
       type: object
@@ -822,6 +858,14 @@ components:
       properties:
         unit_price_yen_per_kg: { type: [number, "null"], minimum: 0 }
         remelt_loss_rate: { type: [number, "null"], minimum: 0, maximum: 1 }
+        note: { type: [string, "null"], maxLength: 2000 }
+    ReplanInput:
+      type: object
+      additionalProperties: false
+      properties:
+        horizon_working_days: { type: integer, minimum: 0, maximum: 10, description: 直近として固定する稼働日数。省略したら設定の fixed_working_days。0 なら鍵の付いた湯入れだけ固定 }
+        as_of: { type: string, format: date, description: 基準日(省略したら今日)。これより前の湯入れは済み }
+        period_to: { type: string, format: date, description: 湯入れを置く最後の日(省略したら元の計画の period_to) }
         note: { type: [string, "null"], maxLength: 2000 }
     PlanCreateInput:
       type: object
@@ -851,7 +895,7 @@ components:
         adjustment_count: { type: integer }
     Plan:
       type: object
-      required: [id, created_at, period_from, period_to, state, version, engine_version, settings, pours, unassigned, orders, evaluation, baseline_evaluation, difference, violations]
+      required: [id, created_at, period_from, period_to, state, version, engine_version, settings, pours, unassigned, orders, evaluation, baseline_evaluation, difference, violations, base_plan_id, fixed_until, replan_horizon_until]
       properties:
         id: { type: integer }
         created_at: { type: string, format: date-time }
@@ -918,9 +962,18 @@ components:
           description: 確定を妨げる箇所(手直しで下限〜上限を外れた湯入れなど)。エンジンの出力そのまま、空なら確定できる
           items: { $ref: "#/components/schemas/Violation" }
         confirmed_at: { type: [string, "null"], format: date-time }
+        base_plan_id: { type: [integer, "null"], description: 再計算の元にした計画(再計算でなければ null。v0.3.0) }
+        fixed_until:
+          type: [string, "null"]
+          format: date
+          description: 再計算で直近として固定した最後の日(再計算でない、または固定なしなら null。v0.3.0)
+        replan_horizon_until:
+          type: [string, "null"]
+          format: date
+          description: 今日を基準に、設定の固定稼働日数で再計算したら直近として固定する最後の日(画面の目安。計画の期間より前なら null。v0.3.0)
     Pour:
       type: object
-      required: [date, pour_index, lot_no, total_kg, remainder_kg, remainder_rate, items, money]
+      required: [date, pour_index, lot_no, total_kg, remainder_kg, remainder_rate, items, money, locked, fixed, fixed_reason]
       properties:
         date: { type: string, format: date }
         pour_index: { type: integer, minimum: 1 }
@@ -948,6 +1001,9 @@ components:
           properties:
             remelt_amount_yen: { $ref: "#/components/schemas/Yen" }
             loss_amount_yen: { $ref: "#/components/schemas/Yen" }
+        locked: { type: boolean, description: 鍵が付いているか(再計算で固定する。手直しは止めない。v0.3.0) }
+        fixed: { type: boolean, description: この計画を再計算で作ったとき固定した湯入れか。動かすと violations に FIXED_POUR_CHANGED(v0.3.0) }
+        fixed_reason: { type: [string, "null"], enum: [LOCKED, HORIZON, null], description: 固定した理由。fixed=false なら null(v0.3.0) }
     Evaluation:
       type: object
       required: [pour_count, total_metal_kg, total_remainder_kg, remainder_rate, unassigned_kg, late_order_count, total_late_days, max_late_days, objective, remelt_amount_yen, loss_amount_yen]
@@ -974,7 +1030,7 @@ components:
       type: object
       required: [code, message]
       properties:
-        code: { type: string, enum: [LOT_OUT_OF_RANGE, DAY_NOT_AVAILABLE, POUR_SLOT_FULL, DUPLICATE_SLOT, QUANTITY_MISMATCH, UNKNOWN_ORDER] }
+        code: { type: string, enum: [LOT_OUT_OF_RANGE, DAY_NOT_AVAILABLE, POUR_SLOT_FULL, DUPLICATE_SLOT, QUANTITY_MISMATCH, UNKNOWN_ORDER, FIXED_POUR_CHANGED] }
         message: { type: string, description: 画面にそのまま出せる日本語 }
         date: { type: [string, "null"], format: date }
         pour_index: { type: [integer, "null"] }
@@ -987,11 +1043,12 @@ components:
         カレンダー上の操作1回分。ドラッグの種類に対応する:
         湯入れのブロックを別の日・回へ動かす = move_pour、2つの湯入れを入れ替える = swap_pours、
         湯入れの中の部品を別の湯入れ(または空いた枠に作る新しい湯入れ)へ動かす = move_item、
-        計画に入らなかった部品(unassigned)を湯入れや空いた枠へ入れる = move_item(from_lot_no = null)、元に戻す = revert。
+        計画に入らなかった部品(unassigned)を湯入れや空いた枠へ入れる = move_item(from_lot_no = null)、元に戻す = revert、
+        湯入れに鍵を付ける/外す = lock_pour / unlock_pour(v0.3.0。湯入れは変えず、版が上がる。鍵は再計算で固定する印で、手直しは止めない)。
       required: [kind, reason]
       additionalProperties: false
       properties:
-        kind: { type: string, enum: [move_item, move_pour, swap_pours, revert] }
+        kind: { type: string, enum: [move_item, move_pour, swap_pours, revert, lock_pour, unlock_pour] }
         base_version: { type: integer, minimum: 0, description: 手直しの元にした版。現在の版と違えば 409 }
         move_item:
           type: object
@@ -1032,6 +1089,18 @@ components:
           required: [to_version]
           properties:
             to_version: { type: integer, minimum: 0 }
+        lock_pour:
+          type: object
+          description: "kind=lock_pour: 湯入れに鍵を付ける(v0.3.0)。湯入れを動かしても鍵はついていく。move_item で空になれば消える"
+          required: [lot_no]
+          properties:
+            lot_no: { type: string }
+        unlock_pour:
+          type: object
+          description: "kind=unlock_pour: 湯入れの鍵を外す(v0.3.0)"
+          required: [lot_no]
+          properties:
+            lot_no: { type: string }
         reason: { type: [string, "null"], maxLength: 2000, description: 空欄でも受け付けるが、UI は入力を促す }
     Adjustment:
       type: object
@@ -1040,7 +1109,7 @@ components:
         id: { type: integer }
         plan_id: { type: integer }
         version: { type: integer, minimum: 1, description: この手直しでできた版 }
-        kind: { type: string, enum: [move_item, move_pour, swap_pours, revert] }
+        kind: { type: string, enum: [move_item, move_pour, swap_pours, revert, lock_pour, unlock_pour] }
         detail: { type: object }
         reason: { type: [string, "null"] }
         created_at: { type: string, format: date-time }

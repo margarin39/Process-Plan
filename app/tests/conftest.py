@@ -26,6 +26,8 @@ from contract import ContractClient
 
 HERE = Path(__file__).resolve().parent
 FAKE_ENGINE = [sys.executable, str(HERE / "fake_engine.py")]
+# 本物のエンジンで回すとき: PPOS_TEST_ENGINE=engine/build/ppos-engine(計画の中身を前提にするテストは、代わりのエンジン用)
+TEST_ENGINE = os.environ["PPOS_TEST_ENGINE"].split() if os.environ.get("PPOS_TEST_ENGINE") else FAKE_ENGINE
 _counter = itertools.count()
 
 
@@ -67,7 +69,7 @@ def db_url(pg_template):
 
 @pytest.fixture
 def cfg(db_url) -> Config:
-    return Config(database_url=db_url, engine_cmd=list(FAKE_ENGINE), engine_timeout_s=60)
+    return Config(database_url=db_url, engine_cmd=list(TEST_ENGINE), engine_timeout_s=60)
 
 
 @pytest.fixture

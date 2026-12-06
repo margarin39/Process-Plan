@@ -29,6 +29,7 @@ def plant_settings_view(r: dict) -> dict:
         "remainder_tolerance_rate": float(r["remainder_tolerance_rate"]),
         "min_fill_kg": min_fill_g(r["pour_capacity_kg"], r["remainder_tolerance_rate"]) / 1000,
         "default_pours_per_day": r["default_pours_per_day"],
+        "fixed_working_days": r["fixed_working_days"],
         "updated_at": r["created_at"],
     }
 
@@ -48,10 +49,12 @@ def get_plant_settings(conn) -> dict:
 
 def update_plant_settings(conn, body) -> dict:
     v = Validator(body, required=["pour_capacity_kg", "remainder_tolerance_rate", "default_pours_per_day"],
-                  allowed=["pour_capacity_kg", "remainder_tolerance_rate", "default_pours_per_day", "note"])
+                  allowed=["pour_capacity_kg", "remainder_tolerance_rate", "default_pours_per_day",
+                           "fixed_working_days", "note"])
     cap = v.kg("pour_capacity_kg", minimum=Decimal(1), maximum=Decimal(10000))
     rate = v.number("remainder_tolerance_rate", minimum=Decimal(0), maximum=Decimal("0.5"), places=4)
     ppd = v.integer("default_pours_per_day", minimum=1, maximum=10)
+    fixed_days = v.integer("fixed_working_days", minimum=0, maximum=10)  # 省略したら今の値のまま
     note = v.string("note", min_len=0, max_len=2000, nullable=True)
     if cap is not None and cap <= 0:
         v.add("pour_capacity_kg", "0 より大きい値を入力してください")
@@ -61,9 +64,12 @@ def update_plant_settings(conn, body) -> dict:
     if heavy:
         codes = "、".join(r["code"] for r in heavy)
         raise invalid("pour_capacity_kg", f"湯入れ1回の量より重い部品があります({codes})。先に部品を直してください")
+    if fixed_days is None:
+        fixed_days = plant_settings_row(conn)["fixed_working_days"]
     r = conn.execute(
-        "INSERT INTO plant_settings (pour_capacity_kg, remainder_tolerance_rate, default_pours_per_day, note) "
-        "VALUES (%s, %s, %s, %s) RETURNING *", (cap, rate, ppd, note)).fetchone()
+        "INSERT INTO plant_settings (pour_capacity_kg, remainder_tolerance_rate, default_pours_per_day, "
+        "fixed_working_days, note) VALUES (%s, %s, %s, %s, %s) RETURNING *",
+        (cap, rate, ppd, fixed_days, note)).fetchone()
     return plant_settings_view(r)
 
 

@@ -1,7 +1,7 @@
-# app — アプリケーション層(ppos-app 0.1.0、持ち場: アプリ層担当)
+# app — アプリケーション層(ppos-app 0.2.0、持ち場: アプリ層担当)
 
-UI にアプリ API([contracts/app-api/openapi.yaml](../contracts/app-api/openapi.yaml) v0.2.0)を出し、
-DB(PostgreSQL、スキーマ 0003)を読み書きし、エンジン(`ppos-engine`、契約 v0.2.0)を呼ぶ。
+UI にアプリ API([contracts/app-api/openapi.yaml](../contracts/app-api/openapi.yaml) v0.3.0)を出し、
+DB(PostgreSQL、スキーマ 0004)を読み書きし、エンジン(`ppos-engine`、契約 v0.3.0)を呼ぶ。
 
 - HTTP は標準ライブラリの `http.server`、DB ドライバは `psycopg[binary]` 3.2(Windows の wheel があり同梱できる)。
 - 127.0.0.1 だけで待ち受け、外部へ接続しない。
@@ -22,7 +22,7 @@ PPOS_ENGINE=/path/to/ppos-engine python -m ppos_app serve --port 8765
 | `PPOS_DATABASE_URL` | (空 = libpq の `PGHOST` などを使う) | PostgreSQL の接続文字列 |
 | `PPOS_ENGINE` | `ppos-engine` | エンジンの実行ファイル(引数付きも可) |
 | `PPOS_ENGINE_TIMEOUT_S` | 120 | エンジン1回の待ち時間の上限 |
-| `PPOS_MAX_ITERATIONS` | 200000 | エンジンの改善の反復回数(E2 が既定値を決めたら合わせる) |
+| `PPOS_MAX_ITERATIONS` | 10000000 | エンジンの改善の反復回数(E2 の推奨値) |
 | `PPOS_RANDOM_SEED` | 12345 | 乱数の種(固定。決定性) |
 | `PPOS_TIMEZONE` | Asia/Tokyo | 記録の出力の期間を決める暦日 |
 | `PPOS_MIGRATIONS_DIR` | `<repo>/db/migrations` | 配布物でのマイグレーションの場所 |
@@ -39,7 +39,7 @@ PPOS_ENGINE=/path/to/ppos-engine python -m ppos_app serve --port 8765
 | `server.py` | ルーティングと HTTP。応答の形は契約どおり |
 | `masters.py` | 部品・受注・カレンダー・祝日・湯入れ条件・単価(入力検証とトランザクション) |
 | `calendar.py` | 稼働可能日と日ごとの湯入れ回数(`db/schema.md` の決め方)、遅れ日数を数える稼働日 |
-| `plans.py` | 計画の作成・手直し・試算・元に戻す・確定・メモ。記録(plan_*)は追記のみ |
+| `plans.py` | 計画の作成・再計算・手直し・鍵・試算・元に戻す・確定・メモ。記録(plan_*)は追記のみ |
 | `adjust.py` | カレンダー上の手直し(move_pour / swap_pours / move_item)を湯入れの並びに当てる純粋な計算 |
 | `engine.py` | `ppos-engine` の呼び出し(stdin/stdout の JSON、終了コード 0/2/3) |
 | `exports.py` | 記録の ZIP(CSV)。列の定義は [docs/records-csv.md](docs/records-csv.md) |
@@ -56,12 +56,19 @@ PPOS_ENGINE=/path/to/ppos-engine python -m ppos_app serve --port 8765
 - **move_item の新しい湯入れの番号**: `A<版3桁>`(例: 版 4 で作れば `A004`)。
 - **計画期間**: 最長 93 日(「3 か月を目安」)。受注は最大 500 行(エンジン契約の上限)。
 - **violations の message**: エンジンの message は開発者向けなので、code から日本語を作る。
+- **急な注文の再計算**(`POST /plans/{id}/replan`): 元の計画の最新の版から、as_of(既定は今日)以降の直近 N 稼働日
+  (既定は設定の fixed_working_days = 2)の湯入れと鍵付きの湯入れを、湯入れの番号を変えずに固定し(エンジンの fixed_pours)、
+  status=open の受注と固定分の受注で組み直す。as_of より前の湯入れは、元が確定済みなら済みとして受注数量から引く(再計算を重ねても前の分を引き継ぐ)。
+- **鍵**: 手直しの lock_pour / unlock_pour。版が上がり、revert で戻る。湯入れを動かしても鍵はついていく。確定済みの計画には付けられない。
+- **カレンダー(確定した湯入れ)**: 同じ日を期間に含む確定計画が複数あれば、最後に確定したものを出す。
 - **失敗した計画作成**: `plan_runs.status = failed` で記録し、一覧(`GET /plans`)には出さない。CSV には出す。
 
 ## テスト
 
 ```sh
 PGHOST=localhost PGUSER=postgres PGPASSWORD=postgres python -m pytest -q
+# 本物のエンジンで回す(計画の中身を前提にしないテストはすべて通る)
+PPOS_TEST_ENGINE=../engine/build/ppos-engine PGHOST=localhost PGUSER=postgres PGPASSWORD=postgres python -m pytest -q
 ```
 
 テストごとに、マイグレーションを当てたひな形 DB を複製して使う。エンジンは `tests/fake_engine.py`(契約どおりの入出力をする代わり)。
