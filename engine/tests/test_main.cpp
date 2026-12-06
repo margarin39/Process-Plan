@@ -289,6 +289,8 @@ void unit_replan_large() {
         Value f;
         f.set("date", at(s, "date"));
         f.set("pour_index", at(s, "pour_index"));
+        // 前の計画の番号(ほかの湯入れの連番と重なるように L0005〜L0007 にする)
+        f.set("lot_id", "L000" + std::to_string(i + 5));
         ppos::json::Array items;
         for (const auto& it : at(at(s, "lot"), "items").as_array()) {
             Value x;
@@ -317,8 +319,11 @@ void unit_replan_large() {
     EXPECT(strip_elapsed(r1.output) == strip_elapsed(r2.output), "replan must be deterministic");
     const Value out = ppos::json::parse(r1.output);
     std::size_t fixed_seen = 0, rush_qty = 0;
+    std::set<std::string> ids;
     for (const auto& s : at(out, "schedule").as_array()) {
+        EXPECT(ids.insert(at(at(s, "lot"), "lot_id").as_string()).second, "lot_id must be unique");
         if (at(s, "fixed").as_bool()) {
+            EXPECT(at(at(s, "lot"), "lot_id").as_string() == "L000" + std::to_string(fixed_seen + 5), "fixed lot_id kept");
             EXPECT(fixed_seen < 3 && at(s, "date") == at(fixed[fixed_seen], "date") &&
                        ppos::json::dump(at(at(s, "lot"), "items")) == fixed_dump[fixed_seen],
                    "fixed pour must stay as given");

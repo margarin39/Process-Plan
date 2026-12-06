@@ -55,6 +55,7 @@ struct Pricing {
 struct FixedPour {
     std::string date;
     int pour_index = 1;
+    std::string lot_id;  // 省略可。あれば結果でもこの lot_id を使う(再計算の前後で湯入れの番号を変えない)
     std::vector<std::pair<int, std::int64_t>> items;  // (order の添字, 個数)。入力の順
 };
 

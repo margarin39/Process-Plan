@@ -71,7 +71,7 @@ JSON を標準入力で受け取り、標準出力に JSON を1つだけ書く�
   守っていなければ入力の誤り `INVALID_FIXED_POUR`(終了コード 2)。
 - `evaluate` では、手直しで固定の湯入れを動かしたり中身を変えたりすると `FIXED_POUR_CHANGED` の violation になる。
 - `lots` / `schedule` の LotSet では、固定分は lots にも unassigned にも入れない(lots + unassigned + 固定分 = quantity)。
-- lot_id は固定分も含めて枠の順に振り直す。前の計画の湯入れとは (date, pour_index) で対応づける。
+- 固定の湯入れに `lot_id` を付けて渡すと、結果でもその lot_id のまま返す(再計算の前後で番号が変わらない)。ほかの湯入れには、それと重ならない L0001 からの番号を枠の順に振る。`lot_id` を省いた固定の湯入れも連番になる。
 
 ## 目的関数
 

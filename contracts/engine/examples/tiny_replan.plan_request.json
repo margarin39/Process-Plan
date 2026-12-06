@@ -80,6 +80,7 @@
     {
       "date": "2027-01-04",
       "pour_index": 1,
+      "lot_id": "L0001",
       "items": [
         {
           "order_id": "O2",

@@ -214,13 +214,24 @@ void add_fixed_and_number(const PlanRequest& req, std::vector<Placement>& placem
         for (const auto& [o, q] : f.items) p.lot.items.push_back(LotItem{o, q});
         normalize_lot(req, p.lot);
         p.fixed = true;
+        p.lot_id = f.lot_id;
         placements.push_back(std::move(p));
     }
     std::sort(placements.begin(), placements.end(), [](const Placement& a, const Placement& b) {
         if (a.date != b.date) return a.date < b.date;
         return a.pour_index < b.pour_index;
     });
-    for (std::size_t i = 0; i < placements.size(); ++i) placements[i].lot_id = lot_id(prefix, i + 1);
+    // 固定の湯入れは渡された lot_id のまま。ほかは枠の順に連番(固定の lot_id と重ならない番号を使う)
+    std::set<std::string> taken;
+    for (const auto& p : placements)
+        if (p.fixed && !p.lot_id.empty()) taken.insert(p.lot_id);
+    std::size_t n = 0;
+    for (auto& p : placements) {
+        if (p.fixed && !p.lot_id.empty()) continue;
+        do {
+            p.lot_id = lot_id(prefix, ++n);
+        } while (taken.count(p.lot_id) != 0);
+    }
 }
 
 ScheduleResult schedule_in_order(const PlanRequest& req, const std::vector<Lot>& lots,
