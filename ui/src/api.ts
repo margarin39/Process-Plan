@@ -1,7 +1,7 @@
-// アプリ API の呼び出し口。型は contracts/app-api/openapi.yaml(v0.2.0)と一致させる。
+// アプリ API の呼び出し口。型は contracts/app-api/openapi.yaml(v0.2.1)と一致させる。
 // 画面はこのファイルの Api インターフェースだけを使う。本物(HttpApi)とモック(mock/mockApi.ts)を差し替えられる。
 export const API_BASE = "/api/v1";
-export const API_VERSION = "0.2.0";
+export const API_VERSION = "0.2.1";
 
 export interface Health {
   status: "ok";
@@ -205,7 +205,8 @@ export type AdjustmentKind = "move_item" | "move_pour" | "swap_pours" | "revert"
 export interface MoveItem {
   order_id: number;
   quantity: number;
-  from_lot_no: string;
+  /** 移す元の湯入れ。null なら計画に入らなかった部品(unassigned)から(v0.2.1) */
+  from_lot_no?: string | null;
   to_lot_no?: string | null;
   to_new_pour?: { date: string; pour_index: number } | null;
 }

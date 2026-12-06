@@ -236,3 +236,5 @@ ol.history .hv { font-size: 11px; color: var(--accent); }
   .body { grid-template-columns: minmax(0, 1fr) 280px; }
   .legend { display: none; }
 }
+tr.drag-row { cursor: grab; }
+tr.drag-row:hover td:first-child::before { content: "⋮⋮ "; color: #b0b5bb; font-size: 10px; }
