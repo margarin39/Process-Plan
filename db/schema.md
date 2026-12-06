@@ -22,6 +22,9 @@
 1. 既定: 月〜金で `holidays` にない日は稼働(回数 = `plant_settings.default_pours_per_day`)。土日と祝日は休み。
 2. `calendar_overrides` があればそれで上書きする(`pour_count` が NULL なら既定の回数)。
 
+稼働日(遅れ日数の数え方に使う、エンジンへ `working_days` で渡す)は 1・2 で稼働となる日。湯入れできる日と同じ決め方で、
+最も早い納期までさかのぼって作る。ブロック(`is_working = false`)した日は稼働日に数えない。
+
 ## 下限の計算(アプリ層)
 
 `min_fill_g = ceil(pour_capacity_kg × 1000 × (1 − remainder_tolerance_rate))`。既定では 116400 g。

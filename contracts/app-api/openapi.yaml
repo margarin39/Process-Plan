@@ -15,6 +15,7 @@ info:
       ドラッグ中は `POST /plans/{plan_id}/adjustments/preview` で結果を確かめ、離したら `POST /plans/{plan_id}/adjustments` で記録する。
       1回の湯入れが下限〜上限を外れる手直しも記録でき、`violations` に出る。violations が残っている計画は確定できない。
     - 同じ入力からは毎回同じ計画が出る(エンジンは時間ではなく反復回数で打ち切る)。
+    - 遅れ日数は稼働日で数える(土日祝とブロックした日は数えず、ブロック解除した土曜は数える)。
     - 変更のルール: 形の変更は UI 担当の確認を得てから。廃止は1版前に予告する(組織・指示系統 第4節)。
 servers:
   - url: http://127.0.0.1:8765/api/v1
@@ -894,7 +895,7 @@ components:
               scheduled_quantity: { type: integer }
               unassigned_quantity: { type: integer }
               completion_date: { type: [string, "null"], format: date }
-              late_days: { type: [integer, "null"] }
+              late_days: { type: [integer, "null"], description: 遅れ日数(稼働日で数える) }
         evaluation: { $ref: "#/components/schemas/Evaluation" }
         baseline_evaluation: { $ref: "#/components/schemas/Evaluation" }
         difference:
@@ -934,7 +935,7 @@ components:
               quantity: { type: integer }
               weight_kg: { $ref: "#/components/schemas/Kg" }
               due_date: { type: string, format: date }
-              late_days: { type: integer, minimum: 0, description: 0 なら納期内 }
+              late_days: { type: integer, minimum: 0, description: 遅れ日数(稼働日で数える)。0 なら納期内 }
         money:
           type: object
           required: [remelt_amount_yen, loss_amount_yen]

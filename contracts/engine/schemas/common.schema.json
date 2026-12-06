@@ -190,7 +190,7 @@
           "minimum": 0
         },
         "lateness": {
-          "description": "weights.lateness × Σ(遅れ日数 × その部品の重量 g)",
+          "description": "weights.lateness × Σ(遅れ日数 × その部品の重量 g)。遅れ日数は稼働日で数える",
           "type": "integer",
           "minimum": 0
         },

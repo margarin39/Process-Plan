@@ -53,9 +53,10 @@ class Dataset:
     tolerance: float = TOLERANCE
     pours_per_day: int = 1
 
-    def available_days(self) -> list[date]:
+    def available_days(self, start: date | None = None) -> list[date]:
+        """湯入れできる日。start を渡すとそこから数える(遅れ日数用の稼働日に使う)。"""
         days = []
-        d = self.start
+        d = start or self.start
         while d <= self.end:
             working = d.weekday() < 5 and d not in JP_HOLIDAYS
             if d in self.unblocked_saturdays:
@@ -78,6 +79,8 @@ class Dataset:
             "orders": self.orders,
             "available_days": [{"date": d.isoformat(), "pour_count": self.pours_per_day}
                                for d in self.available_days()],
+            "working_days": [d.isoformat() for d in self.available_days(
+                min([self.start] + [date.fromisoformat(o["due_date"]) for o in self.orders]))],
             "pricing": self.pricing,
             "settings": DEFAULT_SETTINGS,
         }

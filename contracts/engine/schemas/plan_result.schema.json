@@ -77,7 +77,7 @@
             "maximum": 1
           },
           "late_items": {
-            "description": "このロットで納期を過ぎる部品(不変条件 3: 遅れを隠さない)。遅れ日数 = date − due_date(暦日)。",
+            "description": "このロットで納期を過ぎる部品(不変条件 3: 遅れを隠さない)。遅れ日数 = 納期の翌日から湯入れの日までに含まれる稼働日(working_days)の数。",
             "type": "array",
             "items": {
               "type": "object",
@@ -164,7 +164,7 @@
             ]
           },
           "late_days": {
-            "description": "max(0, completion_date − due_date)。completion_date が null なら null。",
+            "description": "納期の翌日から completion_date までの稼働日(working_days)の数。納期内なら 0。completion_date が null なら null。",
             "type": [
               "integer",
               "null"

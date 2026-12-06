@@ -55,6 +55,10 @@
         "pour_count": 1
       }
     ],
+    "working_days": [
+      "2027-01-04",
+      "2027-01-05"
+    ],
     "pricing": {
       "unit_price_yen_per_kg": 400,
       "remelt_loss_rate": null
@@ -67,7 +71,7 @@
       },
       "random_seed": 12345,
       "max_iterations": 1000
-          }
+    }
   },
   "lots": {
     "contract_version": "0.2.0",

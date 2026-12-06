@@ -70,6 +70,11 @@ def check_request(path: Path, req: dict) -> None:
     days = [d["date"] for d in req["available_days"]]
     if days != sorted(set(days)):
         fail(path, "available_days must be strictly ascending")
+    working = req["working_days"]
+    if working != sorted(set(working)):
+        fail(path, "working_days must be strictly ascending")
+    if not set(days) <= set(working):
+        fail(path, "every available day must be a working day")
 
 
 def check_lot(path: Path, lot: dict, c: dict) -> None:

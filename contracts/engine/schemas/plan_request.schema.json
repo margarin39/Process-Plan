@@ -12,6 +12,7 @@
     "parts",
     "orders",
     "available_days",
+    "working_days",
     "pricing",
     "settings"
   ],
@@ -104,6 +105,14 @@
             "maximum": 10
           }
         }
+      }
+    },
+    "working_days": {
+      "description": "遅れ日数を数えるための稼働日(既定は平日で祝日でない日。ブロック解除した土曜を含み、ブロックした日は含まない)の昇順の一覧。最も早い納期と計画期間の初日のうち早い方から、計画期間の最終日まで。available_days の日はすべて含む。アプリ層がカレンダーから作る。",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "common.schema.json#/$defs/date"
       }
     },
     "pricing": {
