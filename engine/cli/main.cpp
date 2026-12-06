@@ -1,48 +1,36 @@
 // ppos-engine: JSON を標準入力で受け取り、標準出力で返すコマンドラインプログラム。
-// 骨組みのみ。各コマンドの本体は E1(lots)・E2(schedule, evaluate, plan)が実装する。
 // 標準出力には契約どおりの JSON だけを書く。ログは標準エラーへ。
+#include <cstdio>
 #include <iostream>
 #include <iterator>
 #include <string>
 
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
+
 #include "ppos/contract.hpp"
-
-namespace {
-
-void print_error(const std::string& code, const std::string& message) {
-    // request_id は入力を読むまで分からないので null。本実装では入力から取り出す。
-    std::cout << "{\"contract_version\":\"" << ppos::kContractVersion
-              << "\",\"request_id\":null,\"status\":\"error\",\"error\":{\"code\":\"" << code
-              << "\",\"message\":\"" << message << "\"}}\n";
-}
-
-int usage() {
-    std::cerr << "usage: ppos-engine <version|lots|schedule|evaluate|plan> < input.json > output.json\n";
-    return static_cast<int>(ppos::ExitCode::InputError);
-}
-
-}  // namespace
+#include "run.hpp"
 
 int main(int argc, char** argv) {
+#ifdef _WIN32
+    // 改行を \n のままにする(Windows と Linux で出力のバイト列を同じにする)
+    _setmode(_fileno(stdin), _O_BINARY);
+    _setmode(_fileno(stdout), _O_BINARY);
+#endif
     if (argc != 2) {
-        return usage();
+        std::cerr << "usage: ppos-engine <version|lots|schedule|evaluate|plan> < input.json > output.json\n";
+        return static_cast<int>(ppos::ExitCode::InputError);
     }
     const std::string command = argv[1];
-
-    if (command == "version") {
-        std::cout << "{\"name\":\"ppos-engine\",\"version\":\"" << PPOS_ENGINE_VERSION
-                  << "\",\"contract_version\":\"" << ppos::kContractVersion << "\"}\n";
-        return static_cast<int>(ppos::ExitCode::Ok);
-    }
-
+    std::string input;
     if (command == "lots" || command == "schedule" || command == "evaluate" || command == "plan") {
-        // 入力は読み捨てる(パイプを詰まらせないため)
-        const std::string input((std::istreambuf_iterator<char>(std::cin)), std::istreambuf_iterator<char>());
-        (void)input;
-        print_error("NOT_IMPLEMENTED", command + " is not implemented yet");
-        return static_cast<int>(ppos::ExitCode::InternalError);
+        input.assign(std::istreambuf_iterator<char>(std::cin), std::istreambuf_iterator<char>());
     }
-
-    print_error("UNKNOWN_COMMAND", "unknown command: " + command);
-    return usage();
+    const ppos::CommandResult r = ppos::run_command(command, input);
+    std::cout << r.output;
+    std::cout.flush();
+    if (r.exit_code != 0) std::cerr << "ppos-engine: " << command << " failed (exit " << r.exit_code << ")\n";
+    return r.exit_code;
 }
