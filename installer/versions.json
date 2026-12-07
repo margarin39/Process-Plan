@@ -1,0 +1,17 @@
+{
+  "_comment": "配布物に同梱する外部の部品。版を変えたら sha256 も更新する(build.py が照合する)。",
+  "python": {
+    "version": "3.12.10",
+    "url": "https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip",
+    "sha256": ""
+  },
+  "postgresql": {
+    "version": "16.16",
+    "url": "https://get.enterprisedb.com/postgresql/postgresql-16.16-1-windows-x64-binaries.zip",
+    "sha256": ""
+  },
+  "vc_redist": {
+    "_comment": "Microsoft Visual C++ 2015-2022 再頒布可能パッケージ(PostgreSQL が使う)。URL は常に最新版なので、ハッシュではなく Microsoft の署名で確かめる。",
+    "url": "https://aka.ms/vs/17/release/vc_redist.x64.exe"
+  }
+}

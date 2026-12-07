@@ -100,3 +100,60 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: tools/db_check.sh
+
+  installer-setup:
+    name: installer setup steps (Linux, PostgreSQL 16)
+    runs-on: ubuntu-latest
+    env:
+      PPOS_TEST_PG_BIN: /usr/lib/postgresql/16/bin
+      PPOS_REQUIRE_PG: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e "app[dev]"
+      - run: python -m pytest -q installer/tests
+
+  installer:
+    name: installer (Windows, build + install/uninstall)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Build engine
+        run: |
+          cmake -S engine -B engine/build
+          cmake --build engine/build --config Release
+      - name: Build UI
+        working-directory: ui
+        run: |
+          npm ci
+          npm run build
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - name: Build installer
+        run: python installer/build.py
+      - name: Install, run, uninstall, reinstall
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem installer/build/out/ProcessPlanningOS-Setup-*.exe | Select-Object -First 1
+          powershell -NoProfile -ExecutionPolicy Bypass -File installer/ci/smoke.ps1 -Setup $exe.FullName
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ProcessPlanningOS-Setup
+          path: |
+            installer/build/out/*.exe
+            ${{ runner.temp }}/ppos-logs/
+          if-no-files-found: warn
+          retention-days: 14
