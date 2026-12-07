@@ -4,16 +4,18 @@
 //   #/orders              受注(F1)
 //   #/parts               部品(F1)
 //   #/settings            湯入れ条件・単価・損失率(F9)
+//   #/holidays            祝日(F8)
 import type { Api } from "./api.js";
 import { CalendarApp } from "./app.js";
 import { clear, cls, h } from "./dom.js";
 import { NewPlanScreen } from "./screens/newPlan.js";
 import { OrdersScreen } from "./screens/orders.js";
+import { HolidaysScreen } from "./screens/holidays.js";
 import { PartsScreen } from "./screens/parts.js";
 import { SettingsScreen } from "./screens/settings.js";
 import { errorMessage, Toaster } from "./ui.js";
 
-export type Route = "calendar" | "new-plan" | "orders" | "parts" | "settings";
+export type Route = "calendar" | "new-plan" | "orders" | "parts" | "settings" | "holidays";
 
 const ROUTES: { route: Route; hash: string; label: string }[] = [
   { route: "calendar", hash: "#/calendar", label: "計画カレンダー" },
@@ -21,6 +23,7 @@ const ROUTES: { route: Route; hash: string; label: string }[] = [
   { route: "orders", hash: "#/orders", label: "受注" },
   { route: "parts", hash: "#/parts", label: "部品" },
   { route: "settings", hash: "#/settings", label: "設定" },
+  { route: "holidays", hash: "#/holidays", label: "祝日" },
 ];
 
 export function routeFromHash(hash: string): Route {
@@ -119,6 +122,9 @@ export class Shell implements ScreenContext {
       case "settings":
         swap();
         return new SettingsScreen(ctx, mount);
+      case "holidays":
+        swap();
+        return new HolidaysScreen(ctx, mount);
       case "calendar": {
         let planId = Number(new URLSearchParams(location.search).get("plan"));
         if (!Number.isInteger(planId) || planId <= 0) {
@@ -149,7 +155,7 @@ export class Shell implements ScreenContext {
         {},
         h("li", {}, h("a", { href: hashFor("parts") }, "部品"), " を登録する(コード・名前・1個の重さ)"),
         h("li", {}, h("a", { href: hashFor("orders") }, "受注"), " を登録する(部品・数・納期)"),
-        h("li", {}, h("a", { href: hashFor("settings") }, "設定"), " で湯入れ条件と単価・損失率を確かめる"),
+        h("li", {}, h("a", { href: hashFor("settings") }, "設定"), " で湯入れ条件と単価・損失率、", h("a", { href: hashFor("holidays") }, "祝日"), " で会社の休みを確かめる"),
         h("li", {}, h("a", { href: hashFor("new-plan") }, "計画を作る")),
       ),
     );

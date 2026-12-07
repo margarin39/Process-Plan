@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   normalizeDate,
   ordersFromPaste,
+  parseHolidayForm,
   parseOrderForm,
   parsePartForm,
   parsePlanForm,
@@ -122,4 +123,31 @@ test("画面の URL", () => {
   assert.equal(routeFromHash("#/plans/new"), "new-plan");
   assert.equal(routeFromHash("#/nothing"), "calendar");
   assert.equal(hashFor("settings"), "#/settings");
+  assert.equal(routeFromHash("#/holidays"), "holidays");
+  assert.equal(hashFor("holidays"), "#/holidays");
+});
+
+test("祝日のフォーム: 1 日、続いた休み、年をまたぐ休み、誤り", () => {
+  assert.deepEqual(parseHolidayForm({ from: "2027-05-01", name: " 創立記念日 " }), { ok: true, value: { dates: ["2027-05-01"], name: "創立記念日" } });
+  const summer = parseHolidayForm({ from: "2027/8/13", to: "2027-08-16", name: "夏季休業" });
+  assert.ok(summer.ok);
+  assert.deepEqual(summer.value.dates, ["2027-08-13", "2027-08-14", "2027-08-15", "2027-08-16"]);
+  const newYear = parseHolidayForm({ from: "2027-12-29", to: "2028-01-03", name: "年末年始" });
+  assert.ok(newYear.ok);
+  assert.equal(newYear.value.dates.length, 6);
+  assert.equal(newYear.value.dates.at(-1), "2028-01-03");
+
+  const bad = parseHolidayForm({ from: "", name: "" });
+  assert.ok(!bad.ok);
+  assert.ok(bad.errors.date && bad.errors.name);
+  const back = parseHolidayForm({ from: "2027-08-16", to: "2027-08-13", name: "x" });
+  assert.ok(!back.ok && back.errors.to);
+  const long = parseHolidayForm({ from: "2027-01-01", to: "2027-02-01", name: "x" });
+  assert.ok(!long.ok && long.errors.to, "32 日は多すぎる");
+  assert.ok(parseHolidayForm({ from: "2027-01-01", to: "2027-01-31", name: "x" }).ok, "31 日までは入る");
+  const old = parseHolidayForm({ from: "2025-12-31", name: "x" });
+  assert.ok(!old.ok && old.errors.date);
+  const notDate = parseHolidayForm({ from: "2027-02-30", name: "x" });
+  assert.ok(!notDate.ok && notDate.errors.date);
+  assert.ok(!parseHolidayForm({ from: "2027-01-01", name: "あ".repeat(101) }).ok);
 });
