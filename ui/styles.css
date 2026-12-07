@@ -248,3 +248,4 @@ tr.drag-row:hover td:first-child::before { content: "⋮⋮ "; color: #b0b5bb; f
 .lock-row { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 12px; flex-wrap: wrap; }
 .lock-btn.on { background: #3b4148; border-color: #3b4148; color: #fff; }
 .date-input { font: inherit; padding: 3px 6px; border: 1px solid var(--line); border-radius: 4px; }
+.dlg-warn { margin: 0; padding: 8px 10px; border-left: 3px solid var(--warn); background: #fff7ed; color: #9a3412; }

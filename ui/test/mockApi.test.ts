@@ -162,3 +162,10 @@ test("再計算の空欄は送らない(null はアプリ層と同じく 422)", 
   const bad = { horizon_working_days: null } as unknown as Parameters<MockApi["replanPlan"]>[1];
   await assert.rejects(api.replanPlan(1, bad), (e: unknown) => e instanceof ApiError && e.status === 422);
 });
+
+test("記録の出力(モック): CSV の形のデータが返り、期間が逆なら 422", async () => {
+  const api = new MockApi(FIXTURE, { now: fixed });
+  const blob = await api.exportRecords("2026-12-01", "2026-12-07");
+  assert.ok(blob.size > 0);
+  await assert.rejects(api.exportRecords("2026-12-07", "2026-12-01"), (e: unknown) => e instanceof ApiError && e.status === 422);
+});

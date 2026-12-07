@@ -44,6 +44,12 @@ export function lateSummary(items: PourItem[]): LateSummary {
   return { count, maxDays };
 }
 
+/** 端末の暦日(YYYY-MM-DD)。toISOString は UTC なので使わない */
+function localToday(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 export class CalendarApp {
   private plan: Plan | null = null;
   private days = new Map<string, CalendarDay>();
@@ -223,6 +229,14 @@ export class CalendarApp {
         "div",
         { class: "actions" },
         undoBtn,
+        h(
+          "button",
+          {
+            title: "計画・手直し・確定の記録を CSV(ZIP)で保存します",
+            onclick: () => this.openExportDialog(),
+          },
+          "⤓ 記録を出力(CSV)",
+        ),
         h(
           "button",
           {
@@ -1042,6 +1056,12 @@ export class CalendarApp {
         {},
         "直近の湯入れと 🔒 鍵付きの湯入れはそのまま残し、それ以外を、新しく入った注文も含めて作り直します。結果は新しい計画(下書き)になり、この計画は変わりません。",
       ),
+      plan.state === "draft" &&
+        h(
+          "p",
+          { class: "dlg-warn" },
+          "⚠ この計画はまだ下書きです。下書きのまま再計算すると、基準日より前の湯入れを済みとして数えないため、その分も作り直しに入り、遅れが大きく出ます。先に「確定する」でこの計画を確定してから再計算してください。",
+        ),
       h("p", { class: "muted" }, `${horizonText} 鍵付きの湯入れは ${locked} 件です。`),
       h("label", { class: "field" }, "基準日", asOf, h("span", { class: "muted" }, " 空欄なら今日。これより前の湯入れは済みとみなします")),
       h("label", { class: "field" }, "直近として固定する稼働日", horizon, h("span", { class: "muted" }, " 日(空欄なら既定の 2 日)")),
@@ -1089,6 +1109,48 @@ export class CalendarApp {
       this.busy = false;
       await this.handleError(e);
     }
+  }
+
+  private openExportDialog(): void {
+    const today = localToday();
+    const from = h("input", { type: "date", class: "date-input", value: addDays(today, -30) });
+    const to = h("input", { type: "date", class: "date-input", value: today });
+    const body = h(
+      "div",
+      { class: "dlg-body" },
+      h("p", {}, "期間内に作った計画の記録(入力、計画、手直し、確定、メモ)を、Excel で開ける CSV の ZIP で保存します。"),
+      h("label", { class: "field" }, "計画を作った日", from, " 〜 ", to),
+    );
+    const ok = h("button", { class: "primary" }, "保存する");
+    const cancel = h("button", {}, "やめる");
+    const dlg = this.dialog("記録を出力する(CSV)", body, [cancel, ok]);
+    cancel.addEventListener("click", () => dlg.close());
+    ok.addEventListener("click", async () => {
+      if (!from.value || !to.value) {
+        this.toast("期間を入れてください", "error");
+        return;
+      }
+      if (from.value > to.value) {
+        this.toast("期間の始まりが終わりより後になっています", "error");
+        return;
+      }
+      ok.disabled = true;
+      ok.textContent = "作っています…";
+      try {
+        const blob = await this.api.exportRecords(from.value, to.value);
+        const url = URL.createObjectURL(blob);
+        const a = h("a", { href: url, download: `ppos_records_${from.value}_${to.value}.zip` });
+        document.body.append(a);
+        a.click();
+        a.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        dlg.close();
+        this.toast("記録を保存しました");
+      } catch (e) {
+        dlg.close();
+        await this.handleError(e);
+      }
+    });
   }
 
   private openConfirmDialog(): void {
