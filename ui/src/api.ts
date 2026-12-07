@@ -1,4 +1,5 @@
 // アプリ API の呼び出し口。型は contracts/app-api/openapi.yaml(v0.3.0 案。急な注文の再計算、鍵、固定)と一致させる。
+// UI 0.4.0 から、部品・受注・湯入れ条件・単価・計画の作成(契約にもともとある操作)も使う。
 // 画面はこのファイルの Api インターフェースだけを使う。本物(HttpApi)とモック(mock/mockApi.ts)を差し替えられる。
 export const API_BASE = "/api/v1";
 export const API_VERSION = "0.3.0";
@@ -49,6 +50,109 @@ export interface Page<T> {
   total: number;
   limit: number;
   offset: number;
+}
+
+// ---- F1 部品・受注、湯入れ条件、F9 単価・損失率(v0.4.0 の UI から使う。契約は v0.3.0 のまま) ----
+
+export interface Part {
+  id: number;
+  code: string;
+  name: string;
+  /** 1個あたりのアルミ使用量(kg) */
+  weight_kg: number;
+  is_active: boolean;
+  note: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PartInput {
+  code: string;
+  name: string;
+  weight_kg: number;
+  note?: string | null;
+}
+
+export type PartPatch = Partial<PartInput> & { is_active?: boolean };
+
+export type OrderStatus = "open" | "closed";
+
+export interface Order {
+  id: number;
+  code: string;
+  part_id: number;
+  part_code: string;
+  part_name: string;
+  quantity: number;
+  due_date: string;
+  status: OrderStatus;
+  note: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OrderInput {
+  code: string;
+  part_id: number;
+  quantity: number;
+  due_date: string;
+  note?: string | null;
+}
+
+export interface OrderPatch {
+  part_id?: number;
+  quantity?: number;
+  due_date?: string;
+  status?: OrderStatus;
+  note?: string | null;
+}
+
+export interface OrderQuery {
+  status?: OrderStatus;
+  due_from?: string;
+  due_to?: string;
+}
+
+export interface PlantSettings {
+  pour_capacity_kg: number;
+  /** 余りの許容率(0〜0.5、既定 0.03) */
+  remainder_tolerance_rate: number;
+  min_fill_kg: number;
+  default_pours_per_day: number;
+  /** 再計算で固定する直近の稼働日数(v0.3.0) */
+  fixed_working_days: number;
+  updated_at: string;
+}
+
+export interface PlantSettingsInput {
+  pour_capacity_kg: number;
+  remainder_tolerance_rate: number;
+  default_pours_per_day: number;
+  fixed_working_days?: number;
+  note?: string | null;
+}
+
+export interface Pricing {
+  /** 円/kg。null は未設定 */
+  unit_price_yen_per_kg: number | null;
+  /** 0〜1。null は未設定 */
+  remelt_loss_rate: number | null;
+  note: string | null;
+  created_at: string;
+}
+
+export interface PricingInput {
+  unit_price_yen_per_kg: number | null;
+  remelt_loss_rate: number | null;
+  note?: string | null;
+}
+
+export interface PlanCreateInput {
+  period_from: string;
+  period_to: string;
+  /** null(または省略)なら status=open の受注すべて */
+  order_ids?: number[] | null;
+  note?: string | null;
 }
 
 export interface CalendarOverrideInput {
@@ -275,6 +379,21 @@ export interface Adjustment {
 export interface Api {
   readonly isMock: boolean;
   getHealth(): Promise<Health>;
+  listParts(opts?: { q?: string; includeInactive?: boolean; limit?: number; offset?: number }): Promise<Page<Part>>;
+  createPart(input: PartInput): Promise<Part>;
+  updatePart(partId: number, patch: PartPatch): Promise<Part>;
+  /** 受注から参照されていれば削除せず無効化する */
+  deletePart(partId: number): Promise<void>;
+  listOrders(opts?: OrderQuery & { limit?: number; offset?: number }): Promise<Page<Order>>;
+  createOrder(input: OrderInput): Promise<Order>;
+  updateOrder(orderId: number, patch: OrderPatch): Promise<Order>;
+  deleteOrder(orderId: number): Promise<void>;
+  getPlantSettings(): Promise<PlantSettings>;
+  updatePlantSettings(input: PlantSettingsInput): Promise<PlantSettings>;
+  getPricing(): Promise<{ current: Pricing; history: Pricing[] }>;
+  updatePricing(input: PricingInput): Promise<Pricing>;
+  /** 計画を作る(同期。最大 60 秒ほど) */
+  createPlan(input: PlanCreateInput): Promise<Plan>;
   getCalendar(from: string, to: string, planId?: number): Promise<{ days: CalendarDay[] }>;
   setCalendarOverride(date: string, input: CalendarOverrideInput): Promise<CalendarDay>;
   clearCalendarOverride(date: string): Promise<CalendarDay>;
@@ -317,6 +436,52 @@ export class HttpApi implements Api {
 
   getHealth(): Promise<Health> {
     return this.request("GET", "/health");
+  }
+  listParts(opts: { q?: string; includeInactive?: boolean; limit?: number; offset?: number } = {}): Promise<Page<Part>> {
+    const q = new URLSearchParams({ limit: String(opts.limit ?? 500), offset: String(opts.offset ?? 0) });
+    if (opts.q) q.set("q", opts.q);
+    if (opts.includeInactive) q.set("include_inactive", "true");
+    return this.request("GET", `/parts?${q.toString()}`);
+  }
+  createPart(input: PartInput): Promise<Part> {
+    return this.request("POST", "/parts", input);
+  }
+  updatePart(partId: number, patch: PartPatch): Promise<Part> {
+    return this.request("PATCH", `/parts/${partId}`, patch);
+  }
+  deletePart(partId: number): Promise<void> {
+    return this.request("DELETE", `/parts/${partId}`);
+  }
+  listOrders(opts: OrderQuery & { limit?: number; offset?: number } = {}): Promise<Page<Order>> {
+    const q = new URLSearchParams({ limit: String(opts.limit ?? 500), offset: String(opts.offset ?? 0) });
+    if (opts.status) q.set("status", opts.status);
+    if (opts.due_from) q.set("due_from", opts.due_from);
+    if (opts.due_to) q.set("due_to", opts.due_to);
+    return this.request("GET", `/orders?${q.toString()}`);
+  }
+  createOrder(input: OrderInput): Promise<Order> {
+    return this.request("POST", "/orders", input);
+  }
+  updateOrder(orderId: number, patch: OrderPatch): Promise<Order> {
+    return this.request("PATCH", `/orders/${orderId}`, patch);
+  }
+  deleteOrder(orderId: number): Promise<void> {
+    return this.request("DELETE", `/orders/${orderId}`);
+  }
+  getPlantSettings(): Promise<PlantSettings> {
+    return this.request("GET", "/settings/plant");
+  }
+  updatePlantSettings(input: PlantSettingsInput): Promise<PlantSettings> {
+    return this.request("PUT", "/settings/plant", input);
+  }
+  getPricing(): Promise<{ current: Pricing; history: Pricing[] }> {
+    return this.request("GET", "/settings/pricing");
+  }
+  updatePricing(input: PricingInput): Promise<Pricing> {
+    return this.request("PUT", "/settings/pricing", input);
+  }
+  createPlan(input: PlanCreateInput): Promise<Plan> {
+    return this.request("POST", "/plans", input);
   }
   getCalendar(from: string, to: string, planId?: number): Promise<{ days: CalendarDay[] }> {
     const q = new URLSearchParams({ from, to });

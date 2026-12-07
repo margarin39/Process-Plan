@@ -169,3 +169,57 @@ test("記録の出力(モック): CSV の形のデータが返り、期間が逆
   assert.ok(blob.size > 0);
   await assert.rejects(api.exportRecords("2026-12-07", "2026-12-01"), (e: unknown) => e instanceof ApiError && e.status === 422);
 });
+
+test("部品と受注を登録して、その受注から計画を作れる(v0.4.0 の入力画面)", async () => {
+  const api = new MockApi(FIXTURE, { now: fixed });
+  const part = await api.createPart({ code: "NEW-1", name: "新しい部品", weight_kg: 2.5 });
+  await assert.rejects(api.createPart({ code: "NEW-1", name: "重複", weight_kg: 1 }), (e: unknown) => e instanceof ApiError && e.status === 409);
+  await assert.rejects(api.createPart({ code: "HEAVY", name: "重い", weight_kg: 121 }), (e: unknown) => e instanceof ApiError && e.status === 422);
+  const order = await api.createOrder({ code: "NEWO-1", part_id: part.id, quantity: 47, due_date: "2027-02-20" });
+  assert.equal(order.part_code, "NEW-1");
+  assert.equal(order.status, "open");
+
+  const plan = await api.createPlan({ period_from: "2027-02-15", period_to: "2027-02-26", order_ids: [order.id] });
+  assert.equal(plan.version, 0);
+  assert.equal(plan.state, "draft");
+  assert.equal(plan.base_plan_id, null);
+  const placed = plan.pours.flatMap((p) => p.items).filter((it) => it.order_id === order.id).reduce((a, it) => a + it.quantity, 0);
+  const left = plan.unassigned.filter((u) => u.order_id === order.id).reduce((a, u) => a + u.quantity, 0);
+  assert.equal(placed + left, 47, "受注の数は変わらない");
+  assert.equal((await api.listPlans()).items[0]?.id, plan.id, "一覧の先頭に新しい計画");
+
+  // 受注で使っている部品は削除せず無効にする
+  await api.deletePart(part.id);
+  assert.equal((await api.listParts({ q: "NEW-1" })).total, 0);
+  assert.equal((await api.listParts({ q: "NEW-1", includeInactive: true })).items[0]?.is_active, false);
+  await assert.rejects(api.createOrder({ code: "NEWO-2", part_id: part.id, quantity: 1, due_date: "2027-02-20" }), (e: unknown) => e instanceof ApiError && e.status === 422);
+
+  // 出荷済みにした受注は、すべての受注で作るときに入らない
+  await api.updateOrder(order.id, { status: "closed" });
+  const all = await api.createPlan({ period_from: "2027-02-15", period_to: "2027-02-26", order_ids: null });
+  assert.ok(!all.orders.some((o) => o.order_id === order.id));
+});
+
+test("計画の作成: 期間が長すぎる・湯入れできる日がないと 422", async () => {
+  const api = new MockApi(FIXTURE, { now: fixed });
+  await assert.rejects(api.createPlan({ period_from: "2027-01-01", period_to: "2027-04-30" }), (e: unknown) => e instanceof ApiError && e.status === 422);
+  await assert.rejects(api.createPlan({ period_from: "2027-02-14", period_to: "2027-02-14" }), (e: unknown) => e instanceof ApiError && e.status === 422, "日曜だけ");
+});
+
+test("湯入れ条件と単価を変えると、これから作る計画から使う(作った計画の写しは変わらない)", async () => {
+  const api = new MockApi(FIXTURE, { now: fixed });
+  const before = await api.getPlan(1);
+  const s = await api.updatePlantSettings({ pour_capacity_kg: 100, remainder_tolerance_rate: 0.05, default_pours_per_day: 2, note: "テスト" });
+  assert.equal(s.min_fill_kg, 95);
+  assert.equal(s.fixed_working_days, 2, "省略したら今の値のまま");
+  await api.updatePricing({ unit_price_yen_per_kg: null, remelt_loss_rate: 0.05 });
+  const pricing = await api.getPricing();
+  assert.equal(pricing.current.unit_price_yen_per_kg, null);
+  assert.equal(pricing.history.length, 2);
+  assert.deepEqual((await api.getPlan(1)).settings, before.settings, "作った計画の写しは変わらない");
+  const plan = await api.createPlan({ period_from: "2027-02-15", period_to: "2027-02-26" });
+  assert.equal(plan.settings.pour_capacity_kg, 100);
+  assert.equal(plan.evaluation.loss_amount_yen, null, "単価が未設定なら金額は null");
+  assert.ok(plan.pours.every((p) => p.total_kg <= 100));
+  await assert.rejects(api.updatePlantSettings({ pour_capacity_kg: 1, remainder_tolerance_rate: 0.03, default_pours_per_day: 1 }), (e: unknown) => e instanceof ApiError && e.status === 422, "重い部品がある");
+});
