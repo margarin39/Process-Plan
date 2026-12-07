@@ -146,7 +146,19 @@ def wait_ready(lay: Layout, port: int, log: Log, timeout_s: float = 90) -> None:
             log("PostgreSQL が応答しました")
             return
         time.sleep(1)
-    raise SetupError(f"PostgreSQL が {timeout_s:.0f} 秒たっても応答しません。{lay.pgdata / 'log'} を見てください。")
+    detail = pg_log_tail(lay)
+    if IS_WINDOWS:
+        detail = f"サービスの状態: {service_state()}\n" + detail
+    raise SetupError(f"PostgreSQL が {timeout_s:.0f} 秒たっても応答しません。{lay.pgdata / 'log'} を見てください。\n{detail}")
+
+
+def pg_log_tail(lay: Layout, lines: int = 40) -> str:
+    """PostgreSQL のログの最後(インストールの失敗を install.log だけで追えるように)。"""
+    files = sorted((lay.pgdata / "log").glob("*"), key=lambda p: p.stat().st_mtime) if (lay.pgdata / "log").exists() else []
+    if not files:
+        return "(PostgreSQL のログはまだありません)"
+    text = files[-1].read_text(encoding="utf-8", errors="replace").splitlines()
+    return f"--- {files[-1]}\n" + "\n".join(text[-lines:])
 
 
 def service_exists() -> bool:

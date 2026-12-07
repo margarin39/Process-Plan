@@ -10,7 +10,9 @@ New-Item -ItemType Directory -Force $Logs | Out-Null
 
 function Fail($msg) {
   Write-Host "::error::$msg"
-  Get-ChildItem "$Data\logs" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "--- $($_.Name)"; Get-Content $_.FullName -Encoding UTF8 }
+  Get-ChildItem "$Data\logs", "$Data\pgdata\log" -File -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "--- $($_.FullName)"; Get-Content $_.FullName -Encoding UTF8 }
+  Get-WinEvent -LogName Application -MaxEvents 30 -ErrorAction SilentlyContinue | Where-Object { $_.ProviderName -match 'Postgre|ppos' } | Format-List TimeCreated, ProviderName, Message
+  Get-WinEvent -LogName System -MaxEvents 30 -ErrorAction SilentlyContinue | Where-Object { $_.ProviderName -eq 'Service Control Manager' } | Format-List TimeCreated, Message
   exit 1
 }
 
