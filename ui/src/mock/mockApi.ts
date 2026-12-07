@@ -701,4 +701,11 @@ export class MockApi implements Api {
     this.plans.push(ps);
     return this.latest(ps);
   }
+
+  async exportRecords(from: string, to: string): Promise<Blob> {
+    await this.wait();
+    if (from > to) throw err(422, "VALIDATION_ERROR", "期間の始まりが終わりより後です");
+    // モックは記録を持たないので、出力の流れだけ確かめられるよう列名だけの CSV を返す
+    return new Blob(["\ufeffplan_id,created_at\r\n"], { type: "text/csv" });
+  }
 }

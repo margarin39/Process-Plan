@@ -285,6 +285,8 @@ export interface Api {
   createAdjustment(planId: number, input: AdjustmentInput): Promise<Plan>;
   confirmPlan(planId: number, note: string | null): Promise<Plan>;
   replanPlan(planId: number, input: ReplanInput): Promise<Plan>;
+  /** 記録の ZIP(CSV、F7)。期間は計画を作った日 */
+  exportRecords(from: string, to: string): Promise<Blob>;
 }
 
 /** ローカルサーバーのアプリ API を呼ぶ。 */
@@ -347,5 +349,20 @@ export class HttpApi implements Api {
   }
   replanPlan(planId: number, input: ReplanInput): Promise<Plan> {
     return this.request("POST", `/plans/${planId}/replan`, input);
+  }
+
+  async exportRecords(from: string, to: string): Promise<Blob> {
+    const q = new URLSearchParams({ from, to });
+    const res = await fetch(`${this.base}/exports/records.zip?${q.toString()}`, { headers: { Accept: "application/zip, application/json" } });
+    if (!res.ok) {
+      let parsed: ApiErrorBody;
+      try {
+        parsed = (await res.json()) as ApiErrorBody;
+      } catch {
+        parsed = { error: { code: "INTERNAL", message: `サーバーのエラーです(${res.status})` } };
+      }
+      throw new ApiError(res.status, parsed);
+    }
+    return res.blob();
   }
 }
