@@ -102,10 +102,9 @@ jobs:
       - run: tools/db_check.sh
 
   installer-setup:
-    name: installer setup steps (Linux, PostgreSQL 16)
+    name: installer setup steps (Linux, PostgreSQL)
     runs-on: ubuntu-latest
     env:
-      PPOS_TEST_PG_BIN: /usr/lib/postgresql/16/bin
       PPOS_REQUIRE_PG: "1"
     steps:
       - uses: actions/checkout@v4
@@ -113,11 +112,14 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e "app[dev]"
+      - run: ls /usr/lib/postgresql/
       - run: python -m pytest -q installer/tests
 
   installer:
     name: installer (Windows, build + install/uninstall)
     runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -29,6 +29,10 @@ REPO = HERE.parent
 BUILD = HERE / "build"
 
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+
 def log(msg: str) -> None:
     print(f"[build] {msg}", flush=True)
 
