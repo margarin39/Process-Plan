@@ -1,6 +1,6 @@
 ﻿# CI(windows-latest)で、組み立てたインストーラーを本物の Windows に入れて確かめる。
 #   新規インストール → サービスとローカルサーバー → 記録を1件 → アンインストール(データは残る) → 入れ直して記録が見える
-# 使い方: powershell -File installer/ci/smoke.ps1 -Setup installer/build/out/ProcessPlanningOS-Setup-x.y.z.exe
+# 使い方(PowerShell 7): ./installer/ci/smoke.ps1 -Setup installer/build/out/ProcessPlanningOS-Setup-x.y.z.exe
 param([Parameter(Mandatory = $true)][string]$Setup)
 $ErrorActionPreference = 'Stop'
 $App = Join-Path $env:ProgramFiles 'ProcessPlanningOS'
