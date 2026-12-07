@@ -2,7 +2,7 @@
 // Outlook の予定表のように、月表示・週表示のカレンダーに湯入れを並べ、ドラッグで手直しする。
 // 計算(合計、余り、遅れ日数、確定できない箇所)はアプリ層とエンジンが行い、画面は返った値を表示するだけ。
 
-import { ApiError, type AdjustmentInput, type Api, type CalendarDay, type Plan, type PlanSummary, type Pour, type PourItem } from "./api.js";
+import { ApiError, replanInputFrom, type AdjustmentInput, type Api, type CalendarDay, type Plan, type PlanSummary, type Pour, type PourItem } from "./api.js";
 import {
   addDays,
   addMonths,
@@ -15,7 +15,7 @@ import {
   startOfWeek,
   WEEKDAY_LABELS,
 } from "./dates.js";
-import { adjustmentFor, affectedLots, describeAdjustment, sameAdjustment, type DragSource, type DropTarget } from "./dnd.js";
+import { adjustmentFor, affectedLots, describeAdjustment, sameAdjustment, undoStackFrom, type DragSource, type DropTarget } from "./dnd.js";
 import { clear, cls, h } from "./dom.js";
 import { kg, pct, signedYen, yen } from "./format.js";
 
@@ -87,6 +87,7 @@ export class CalendarApp {
 
   async start(): Promise<void> {
     await this.reloadPlan();
+    await this.restoreUndoStack();
     if (this.plan) this.anchor = this.plan.period_from;
     await this.reloadDays();
     this.render();
@@ -113,6 +114,14 @@ export class CalendarApp {
     const { from, to } = this.range();
     const res = await this.api.getCalendar(from, to, this.planId);
     this.days = new Map(res.days.map((d) => [d.date, d]));
+  }
+
+  /** 開き直したときも、それまでの手直しを「元に戻す」で戻せるようにする(履歴から作り直す) */
+  private async restoreUndoStack(): Promise<void> {
+    this.undoStack = [];
+    if (!this.plan || this.plan.state !== "draft" || this.plan.version === 0) return;
+    const res = await this.api.listAdjustments(this.plan.id);
+    this.undoStack = undoStackFrom(res.items);
   }
 
   private async refreshAll(): Promise<void> {
@@ -249,6 +258,7 @@ export class CalendarApp {
     history.replaceState(null, "", url.toString());
     try {
       await this.reloadPlan();
+      await this.restoreUndoStack();
       if (this.plan) this.anchor = this.plan.period_from;
       await this.reloadDays();
       this.render();
@@ -415,7 +425,8 @@ export class CalendarApp {
       if (here.length > 0) {
         for (const p of here) slots.append(this.renderPour(p, vLots.get(p.lot_no) ?? []));
       } else {
-        slots.append(this.renderSlot(date, i, available && i <= (day?.pour_count ?? 0), inPeriod));
+        // 計画の期間外の日は、稼働日でも湯入れを置けない(エンジンに渡す稼働可能日は期間の中だけ)
+        slots.append(this.renderSlot(date, i, inPeriod && available && i <= (day?.pour_count ?? 0), inPeriod));
       }
     }
     cell.append(slots);
@@ -426,7 +437,7 @@ export class CalendarApp {
     const el = h(
       "div",
       { class: cls("slot", !usable && "unusable", !inPeriod && "out-period"), "data-date": date, "data-index": String(index) },
-      usable ? `${index}回目 空き` : "置けない日",
+      usable ? `${index}回目 空き` : inPeriod ? "置けない日" : "計画の期間外",
     );
     this.bindDrop(el, { type: "slot", date, pour_index: index });
     return el;
@@ -1044,14 +1055,11 @@ export class CalendarApp {
     ok.addEventListener("click", async () => {
       ok.disabled = true;
       ok.textContent = "計算しています…";
-      const n = horizon.value.trim() === "" ? null : Number(horizon.value);
       try {
-        const next = await this.api.replanPlan(plan.id, {
-          as_of: asOf.value || null,
-          horizon_working_days: n,
-          period_to: periodTo.value || null,
-          note: note.value.trim() || null,
-        });
+        const next = await this.api.replanPlan(
+          plan.id,
+          replanInputFrom({ asOf: asOf.value, horizon: horizon.value, periodTo: periodTo.value, note: note.value }),
+        );
         dlg.close();
         await this.switchPlan(next.id);
         this.toast(`計画 #${next.id} を作りました(計画 #${plan.id} はそのままです)`);
@@ -1141,7 +1149,11 @@ export class CalendarApp {
       h("label", { class: "field" }, working, " この日に湯入れする(外すとブロック)"),
       h("label", { class: "field" }, "湯入れ回数", count, h("span", { class: "muted" }, " 空欄なら既定の回数")),
       h("label", { class: "field col" }, "理由", reason),
-      h("p", { class: "muted" }, "変えた日の湯入れは、計画の「直すところ」に出ます(手直しで動かしてください)。"),
+      h(
+        "p",
+        { class: "muted" },
+        "変えた日は、これから作る計画と「↻ 再計算」で使われます。表示中の計画の手直しは、計画を作ったときのカレンダーで確かめるため、増やした枠に置いても「直すところ」に出ます。",
+      ),
     );
     const save = h("button", { class: "primary" }, "保存");
     const reset = h("button", { disabled: !day.override }, "既定に戻す");

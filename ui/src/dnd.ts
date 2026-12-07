@@ -113,3 +113,20 @@ export function affectedLots(input: AdjustmentInput): string[] {
       return [];
   }
 }
+
+/**
+ * 手直しの履歴から「元に戻す」の戻り先(版)の積み重ねを作り直す。画面を開き直したり計画を切り替えたりしても、
+ * 続けて元に戻せるようにする。手直しのたびにその前の版を積み、revert ではその版以降を降ろす(画面での操作と同じ)。
+ */
+export function undoStackFrom(items: readonly { version: number; kind: string; detail: Record<string, unknown> }[]): number[] {
+  const stack: number[] = [];
+  for (const a of [...items].sort((x, y) => x.version - y.version)) {
+    if (a.kind === "revert") {
+      const to = Number(a.detail["to_version"]);
+      while (stack.length > 0 && (stack[stack.length - 1] as number) >= to) stack.pop();
+    } else {
+      stack.push(a.version - 1);
+    }
+  }
+  return stack;
+}

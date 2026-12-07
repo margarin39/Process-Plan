@@ -1,7 +1,7 @@
 // モックがアプリ API の契約どおりにふるまうか(画面の開発で頼る部分)。
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ApiError } from "../src/api.js";
+import { ApiError, replanInputFrom } from "../src/api.js";
 import { lateSummary } from "../src/app.js";
 import { FIXTURE } from "../src/mock/fixture.js";
 import { MockApi } from "../src/mock/mockApi.js";
@@ -148,4 +148,17 @@ test("鍵をかけて再計算すると、直近と鍵付きを残し、急な�
   const re0 = await api.replanPlan(1, { horizon_working_days: 0 });
   assert.deepEqual(re0.pours.filter((p) => p.fixed).map((p) => p.lot_no), [locked.lot_no]);
   await assert.rejects(api.replanPlan(1, { horizon_working_days: 11 }), (e: unknown) => e instanceof ApiError && e.status === 422);
+});
+
+test("再計算の空欄は送らない(null はアプリ層と同じく 422)", async () => {
+  assert.deepEqual(replanInputFrom({ asOf: "", horizon: "", periodTo: "", note: " " }), { note: null });
+  assert.deepEqual(replanInputFrom({ asOf: "2027-02-15", horizon: "0", periodTo: "2027-02-26", note: "急ぎ" }), {
+    as_of: "2027-02-15",
+    horizon_working_days: 0,
+    period_to: "2027-02-26",
+    note: "急ぎ",
+  });
+  const api = new MockApi(FIXTURE, { now: fixed });
+  const bad = { horizon_working_days: null } as unknown as Parameters<MockApi["replanPlan"]>[1];
+  await assert.rejects(api.replanPlan(1, bad), (e: unknown) => e instanceof ApiError && e.status === 422);
 });
