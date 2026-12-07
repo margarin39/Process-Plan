@@ -78,8 +78,13 @@ def secure_files(lay: Layout, log: Log) -> None:
         os.chmod(lay.admin_ini, 0o600)
         return
     run(["icacls", str(lay.admin_ini), "/inheritance:r", "/grant:r", f"{SID_ADMINS}:F", f"{SID_SYSTEM}:F"], log)
+    # PostgreSQL のサービス(NetworkService)が {data} を通れるように
+    run(["icacls", str(lay.data_dir), "/grant", f"{SID_NETWORK_SERVICE}:(RX)", "/Q"], log)
+    # pgdata は継承を切って管理者・SYSTEM・NetworkService だけにし、中のファイルはそれを継承させる
+    # (initdb が付けた個別の権限を消す。ファイルに (OI)(CI) を直接付けると NetworkService が読めないことがある)
     run(["icacls", str(lay.pgdata), "/inheritance:r", "/grant:r",
-         f"{SID_ADMINS}:(OI)(CI)F", f"{SID_SYSTEM}:(OI)(CI)F", f"{SID_NETWORK_SERVICE}:(OI)(CI)M", "/T", "/Q"], log)
+         f"{SID_ADMINS}:(OI)(CI)F", f"{SID_SYSTEM}:(OI)(CI)F", f"{SID_NETWORK_SERVICE}:(OI)(CI)M", "/Q"], log)
+    run(["icacls", str(lay.pgdata / "*"), "/reset", "/T", "/Q"], log)
     run(["icacls", str(lay.logs_dir), "/grant", f"{SID_USERS}:(OI)(CI)M", "/Q"], log)
 
 
