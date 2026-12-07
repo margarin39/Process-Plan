@@ -74,7 +74,9 @@ def check_signature(path: Path) -> None:
           "if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') "
           "{ Write-Output ($s.Status.ToString() + ' ' + $s.SignerCertificate.Subject); exit 1 }; "
           "Write-Output $s.SignerCertificate.Subject")
-    p = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True)
+    # pwsh(PowerShell 7)から Windows PowerShell 5 を呼ぶと PSModulePath が 7 のままでモジュールを読めないので外す
+    env = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
+    p = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True, env=env)
     if p.returncode != 0:
         raise SystemExit(f"{path.name}: Microsoft の署名を確かめられません: {p.stdout}{p.stderr}")
     log(f"{path.name}: 署名 ok ({p.stdout.strip()})")

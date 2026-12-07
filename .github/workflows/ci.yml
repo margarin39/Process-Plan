@@ -144,7 +144,7 @@ jobs:
         run: |
           if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
       - name: Build installer
-        run: python installer/build.py
+        run: python installer/build.py --strict
       - name: Install, run, uninstall, reinstall
         shell: pwsh
         run: |
