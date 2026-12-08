@@ -78,7 +78,7 @@ test("カレンダー: 祝日・ブロック・土曜の解除", async () => {
 });
 
 test("湯入れの遅れの数え上げ", () => {
-  const base = { order_id: 1, order_code: "A", part_code: "P", part_name: "p", quantity: 1, weight_kg: 1, due_date: "2027-02-08" };
+  const base = { order_id: 1, order_code: "A", part_code: "P", part_name: "p", quantity: 1, weight_kg: 1, due_date: "2027-02-08", confirmed: false };
   assert.deepEqual(lateSummary([{ ...base, late_days: 0 }, { ...base, late_days: 3 }, { ...base, late_days: 1 }]), { count: 2, maxDays: 3 });
 });
 
@@ -148,6 +148,52 @@ test("鍵をかけて再計算すると、直近と鍵付きを残し、急な�
   const re0 = await api.replanPlan(1, { horizon_working_days: 0 });
   assert.deepEqual(re0.pours.filter((p) => p.fixed).map((p) => p.lot_no), [locked.lot_no]);
   await assert.rejects(api.replanPlan(1, { horizon_working_days: 11 }), (e: unknown) => e instanceof ApiError && e.status === 422);
+});
+
+test("受注・部品ごとに確定すると動かせず、再計算では確定した部品を残して湯入れを埋め直す(v0.4.0)", async () => {
+  const api = new MockApi(FIXTURE, { now: fixed });
+  const base = await api.getPlan(1);
+  assert.equal(base.confirmed_item_count, 0);
+  // 2/22 の湯入れの先頭の部品だけを確定する(部品ごと)
+  const pour = base.pours.find((p) => p.date === "2027-02-22")!;
+  const item = pour.items[0]!;
+  const v1 = await api.createAdjustment(1, {
+    kind: "confirm_items",
+    base_version: 0,
+    confirm_items: { order_id: item.order_id, lot_no: pour.lot_no },
+    reason: "確定する",
+  });
+  assert.equal(v1.confirmed_item_count, 1);
+  const p1 = v1.pours.find((p) => p.lot_no === pour.lot_no)!;
+  assert.deepEqual(p1.items.map((it) => it.confirmed), p1.items.map((it) => it.order_id === item.order_id));
+  assert.equal(v1.orders.find((o) => o.order_id === item.order_id)!.confirmed_quantity, item.quantity);
+  await assert.rejects(
+    api.createAdjustment(1, { kind: "confirm_items", confirm_items: { order_id: item.order_id, lot_no: pour.lot_no }, reason: null }),
+    (e: unknown) => e instanceof ApiError && e.status === 422,
+  );
+  // 確定した部品・その湯入れは動かせない
+  await assert.rejects(
+    api.createAdjustment(1, { kind: "move_pour", move_pour: { lot_no: pour.lot_no, to_date: "2027-02-23", to_pour_index: 1 }, reason: null }),
+    (e: unknown) => e instanceof ApiError && e.status === 422,
+  );
+
+  const re = await api.replanPlan(1, { horizon_working_days: 0 });
+  const kept = re.pours.find((p) => p.lot_no === pour.lot_no)!;
+  assert.equal(kept.date, "2027-02-22");
+  assert.equal(kept.fixed, false);
+  const confirmed = kept.items.filter((it) => it.confirmed);
+  assert.deepEqual(confirmed.map((it) => [it.order_id, it.quantity]), [[item.order_id, item.quantity]]);
+  assert.ok(kept.total_kg >= re.settings.min_fill_kg, "残りを埋め直す");
+  for (const o of re.orders) assert.equal(o.scheduled_quantity + o.unassigned_quantity, o.quantity, "数量は変わらない");
+
+  // 受注ごと: 確定を外す
+  const v2 = await api.createAdjustment(1, {
+    kind: "unconfirm_items",
+    base_version: 1,
+    unconfirm_items: { order_id: item.order_id },
+    reason: "確定を外す",
+  });
+  assert.equal(v2.confirmed_item_count, 0);
 });
 
 test("再計算の空欄は送らない(null はアプリ層と同じく 422)", async () => {

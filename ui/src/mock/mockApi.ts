@@ -31,7 +31,8 @@ interface LotState {
   /** この計画を作るときに固定として残した */
   fixed: boolean;
   fixed_reason: "LOCKED" | "HORIZON" | null;
-  items: { order_id: number; quantity: number }[];
+  /** confirmed: 受注・部品ごとに確定した部品(v0.4.0) */
+  items: { order_id: number; quantity: number; confirmed?: boolean }[];
 }
 
 interface VersionState {
@@ -232,6 +233,7 @@ export class MockApi implements Api {
           weight_kg: round3((o.weight_g * it.quantity) / 1000),
           due_date: o.due_date,
           late_days: this.lateDays(o.due_date, l.date),
+          confirmed: !!it.confirmed,
         };
       });
       const total = round3(items.reduce((a, it) => a + it.weight_kg, 0));
@@ -280,6 +282,7 @@ export class MockApi implements Api {
         unassigned_quantity,
         completion_date,
         late_days: completion_date === null ? null : this.lateDays(o.due_date, completion_date),
+        confirmed_quantity: scheduled.filter((x) => x.it.confirmed).reduce((a, x) => a + x.it.quantity, 0),
       };
     });
 
@@ -339,6 +342,7 @@ export class MockApi implements Api {
       period_from: ps.period_from,
       period_to: ps.period_to,
       state: ps.confirmedAt ? "confirmed" : "draft",
+      confirmed_item_count: pours.reduce((a, p) => a + p.items.filter((it) => it.confirmed).length, 0),
       version,
       engine_version: "mock",
       settings: {
@@ -429,11 +433,31 @@ export class MockApi implements Api {
       if (!l) throw err(422, "VALIDATION_ERROR", `湯入れ ${no} がありません`);
       return l;
     };
+    const noConfirmed = (l: LotState) => {
+      if (l.items.some((it) => it.confirmed)) {
+        throw err(422, "VALIDATION_ERROR", `確定した部品のある湯入れ ${l.lot_no} は動かせません。先に確定を外してください`);
+      }
+    };
     switch (input.kind) {
+      case "confirm_items":
+      case "unconfirm_items": {
+        const on = input.kind === "confirm_items";
+        const m = on ? input.confirm_items : input.unconfirm_items;
+        if (!m) throw err(422, "VALIDATION_ERROR", `${input.kind} がありません`);
+        const targets = next.lots
+          .filter((l) => !m.lot_no || l.lot_no === m.lot_no)
+          .flatMap((l) => l.items.filter((it) => it.order_id === m.order_id));
+        if (targets.length === 0) throw err(422, "VALIDATION_ERROR", "その受注の部品は計画に入っていません");
+        if (on && targets.every((it) => it.confirmed)) throw err(422, "VALIDATION_ERROR", "すでに確定しています");
+        if (!on && !targets.some((it) => it.confirmed)) throw err(422, "VALIDATION_ERROR", "確定していません");
+        for (const it of targets) it.confirmed = on;
+        return next;
+      }
       case "move_pour": {
         const m = input.move_pour;
         if (!m) throw err(422, "VALIDATION_ERROR", "move_pour がありません");
         const l = lot(m.lot_no);
+        noConfirmed(l);
         l.date = m.to_date;
         l.pour_index = m.to_pour_index;
         return next;
@@ -443,6 +467,8 @@ export class MockApi implements Api {
         if (!m) throw err(422, "VALIDATION_ERROR", "swap_pours がありません");
         const a = lot(m.lot_no_a);
         const b = lot(m.lot_no_b);
+        noConfirmed(a);
+        noConfirmed(b);
         [a.date, b.date] = [b.date, a.date];
         [a.pour_index, b.pour_index] = [b.pour_index, a.pour_index];
         return next;
@@ -463,6 +489,9 @@ export class MockApi implements Api {
         if (m.from_lot_no) {
           const from = lot(m.from_lot_no);
           const item = from.items.find((it) => it.order_id === m.order_id);
+          if (item?.confirmed) {
+            throw err(422, "VALIDATION_ERROR", `湯入れ ${from.lot_no} のこの部品は確定しています。先に確定を外してください`);
+          }
           if (!item || item.quantity < m.quantity) {
             throw err(422, "VALIDATION_ERROR", `${m.from_lot_no} にその数量の部品はありません`);
           }
@@ -486,6 +515,9 @@ export class MockApi implements Api {
         if (m.to_lot_no) {
           if (m.to_lot_no === m.from_lot_no) throw err(422, "VALIDATION_ERROR", "同じ湯入れには移せません");
           to = lot(m.to_lot_no);
+          if (to.items.some((it) => it.order_id === m.order_id && it.confirmed)) {
+            throw err(422, "VALIDATION_ERROR", `湯入れ ${to.lot_no} のこの部品は確定しています。先に確定を外してください`);
+          }
         } else {
           const np = m.to_new_pour as { date: string; pour_index: number };
           to = { lot_no: this.nextLotNo(next.lots), date: np.date, pour_index: np.pour_index, locked: false, fixed: false, fixed_reason: null, items: [] };
@@ -532,6 +564,10 @@ export class MockApi implements Api {
         for (const it of l.items) quantities.set(it.order_id, (quantities.get(it.order_id) ?? 0) - it.quantity);
       } else if (l.locked || (fixedUntil !== null && l.date <= fixedUntil)) {
         lots.push({ ...clone(l), fixed: true, fixed_reason: l.locked ? "LOCKED" : "HORIZON" });
+      } else if (l.items.some((it) => it.confirmed)) {
+        // 受注・部品ごとに確定した部品だけ残し、残りは後で埋め直す(v0.4.0 の refill)
+        if (l.date > periodTo) throw err(422, "VALIDATION_ERROR", `確定した部品のある湯入れ(${l.lot_no})が期間の外にあります`);
+        lots.push({ ...clone(l), locked: false, fixed: false, fixed_reason: null, items: clone(l.items.filter((it) => it.confirmed)) });
       }
     }
     for (const [id, q] of [...quantities]) if (q <= 0) quantities.delete(id);
@@ -564,6 +600,26 @@ export class MockApi implements Api {
       }
     }
     const unassigned: VersionState["unassigned"] = cur.map((it) => ({ ...it, reason: "CANNOT_FILL" as const }));
+    // 確定した部品だけ残した湯入れを、詰めたロットの部品で埋める(モック: 先頭から入るだけ入れる)
+    for (const l of lots.filter((x) => !x.fixed && x.items.some((it) => it.confirmed))) {
+      let g = l.items.reduce((a, it) => a + this.order(it.order_id).weight_g * it.quantity, 0);
+      for (const items of packed) {
+        for (const it of items) {
+          if (l.items.some((x) => x.order_id === it.order_id)) continue;
+          const w = this.order(it.order_id).weight_g;
+          const take = Math.min(it.quantity, Math.floor((cap - g) / w));
+          if (take <= 0) continue;
+          l.items.push({ order_id: it.order_id, quantity: take });
+          it.quantity -= take;
+          g += take * w;
+        }
+      }
+      for (let i = packed.length - 1; i >= 0; i--) {
+        const items = (packed[i] as { order_id: number; quantity: number }[]).filter((it) => it.quantity > 0);
+        if (items.length === 0) packed.splice(i, 1);
+        else packed[i] = items;
+      }
+    }
 
     // 固定の湯入れが無い枠へ順に置く
     const used = new Set(lots.map((l) => `${l.date}#${l.pour_index}`));
@@ -648,6 +704,7 @@ export class MockApi implements Api {
           late_order_count: p.evaluation.late_order_count,
           remainder_rate: p.evaluation.remainder_rate,
           adjustment_count: ps.adjustments.length,
+          confirmed_item_count: this.latest(ps).confirmed_item_count,
         };
       });
     return { items: items.slice(offset, offset + limit), total: items.length, limit, offset };
