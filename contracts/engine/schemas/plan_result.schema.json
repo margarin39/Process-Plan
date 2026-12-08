@@ -59,6 +59,7 @@
           "date",
           "pour_index",
           "fixed",
+          "fixed_order_ids",
           "lot",
           "remainder_rate",
           "late_items",
@@ -71,6 +72,13 @@
           "fixed": {
             "description": "fixed_pours から来た湯入れ(動かしていない)なら true。evaluate では、固定の湯入れが同じ枠に同じ中身で残っていれば true。",
             "type": "boolean"
+          },
+          "fixed_order_ids": {
+            "description": "v0.4.0。この湯入れで個数を固定した受注(lot.items の順)。fixed = true なら全部、fixed_pours[].refill の湯入れなら確定した受注だけ、ほかは空。evaluate では、固定・確定が守られているものだけを入れる。",
+            "type": "array",
+            "items": {
+              "$ref": "common.schema.json#/$defs/id"
+            }
           },
           "lot": {
             "$ref": "common.schema.json#/$defs/lot"
@@ -255,7 +263,7 @@
       }
     },
     "violations": {
-      "description": "約束を守っていない箇所。plan と schedule では常に空。evaluate では手直しが範囲外などのとき列挙する(エラーにはしない)。空でない計画は確定できない。",
+      "description": "約束を守っていない箇所。plan と schedule では通常は空で、v0.4.0 から fixed_pours[].refill の湯入れを下限まで埋められなかったときだけ LOT_OUT_OF_RANGE が入る。evaluate では手直しが範囲外などのとき列挙する(エラーにはしない)。空でない計画は確定できない。",
       "type": "array",
       "items": {
         "$ref": "common.schema.json#/$defs/violation"

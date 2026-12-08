@@ -1,5 +1,5 @@
 {
-  "contract_version": "0.3.0",
+  "contract_version": "0.4.0",
   "request_id": "example-tiny-replan",
   "status": "ok",
   "engine": {
@@ -12,6 +12,10 @@
       "date": "2027-01-04",
       "pour_index": 1,
       "fixed": true,
+      "fixed_order_ids": [
+        "O2",
+        "O1"
+      ],
       "lot": {
         "lot_id": "L0001",
         "items": [
@@ -43,6 +47,7 @@
       "date": "2027-01-05",
       "pour_index": 1,
       "fixed": false,
+      "fixed_order_ids": [],
       "lot": {
         "lot_id": "L0002",
         "items": [

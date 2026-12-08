@@ -139,7 +139,7 @@ public:
             }
             Lot lot = best_lot_[s];
             normalize_lot(req_, lot);
-            r.placements.push_back(Placement{slots_[s].date, slots_[s].pour_index, "", std::move(lot), false});
+            r.placements.push_back(Placement{slots_[s].date, slots_[s].pour_index, "", std::move(lot), false, false, {}});
         }
         add_fixed_and_number(req_, r.placements, 'L');
         r.unassigned = best_pool_;
@@ -572,13 +572,29 @@ e1::LotSet parse_lot_set(const PlanRequest& req, const json::Value& v, const std
 json::Value plan_from_lots(const PlanRequest& req, const e1::LotSet& set) {
     const ScheduleResult baseline = schedule_in_order(req, set.baseline_lots, set.baseline_unassigned);
     const ScheduleResult plan = schedule_and_improve(req, set);
-    return plan_result_json(req, plan, baseline, json::Array{});
+    // v0.4.0: 確定した部品だけ固定した湯入れ(refill)を埋めきれなかったときだけ、範囲外の湯入れが残る。隠さずに出す
+    json::Array violations;
+    for (const auto& p : plan.placements) {
+        if (is_lot_total_in_range(p.lot.total_g, req.constraints)) continue;
+        json::Value v;
+        v.set("code", "LOT_OUT_OF_RANGE");
+        v.set("message", "lot " + p.lot_id + " total " + std::to_string(p.lot.total_g) + " g is outside [" +
+                             std::to_string(req.constraints.min_fill_g) + ", " +
+                             std::to_string(req.constraints.pour_capacity_g) + "] (confirmed items could not be filled up)");
+        v.set("date", p.date);
+        v.set("pour_index", p.pour_index);
+        v.set("lot_id", p.lot_id);
+        v.set("total_g", p.lot.total_g);
+        violations.push_back(std::move(v));
+    }
+    return plan_result_json(req, plan, baseline, violations);
 }
 
 }  // namespace
 
 json::Value run_plan(const json::Value& input) {
-    const PlanRequest req = parse_plan_request(input, "");
+    PlanRequest req = parse_plan_request(input, "");
+    e1::fill_refill_pours(req);
     return plan_from_lots(req, e1::build_lot_set(req));
 }
 
@@ -586,7 +602,8 @@ json::Value run_schedule(const json::Value& input) {
     check::object(input, "");
     check::only_keys(input, {"contract_version", "request", "lots"}, "");
     check_contract_version(input, "");
-    const PlanRequest req = parse_plan_request(check::field(input, "request", ""), "/request");
+    PlanRequest req = parse_plan_request(check::field(input, "request", ""), "/request");
+    e1::fill_refill_pours(req);
     const e1::LotSet set = parse_lot_set(req, check::field(input, "lots", ""), "/lots");
     return plan_from_lots(req, set);
 }

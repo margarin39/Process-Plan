@@ -74,7 +74,8 @@ CommandResult run_command(const std::string& command, const std::string& input) 
     try {
         json::Value out;
         if (command == "lots") {
-            const PlanRequest req = parse_plan_request(doc, "");
+            PlanRequest req = parse_plan_request(doc, "");
+            e1::fill_refill_pours(req);
             out = e1::lot_set_json(req, e1::build_lot_set(req));
         } else {
             if (command == "plan") out = e2::run_plan(doc);

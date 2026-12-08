@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from jp_holidays import JP_HOLIDAYS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-CONTRACT_VERSION = "0.3.0"
+CONTRACT_VERSION = "0.4.0"
 CAPACITY_G = 120000          # 既定: 1回の湯入れ 120kg
 TOLERANCE = 0.03             # 既定: 余り許容 3%
 

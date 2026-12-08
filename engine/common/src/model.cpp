@@ -283,7 +283,7 @@ PlanRequest parse_plan_request(const json::Value& v, const std::string& P) {
         for (std::size_t i = 0; i < arr.size(); ++i) {
             const std::string pp = fpp + "/" + std::to_string(i);
             const json::Value& f = check::object(arr[i], pp);
-            check::only_keys(f, {"date", "pour_index", "lot_id", "items"}, pp);
+            check::only_keys(f, {"date", "pour_index", "lot_id", "items", "refill"}, pp);
             FixedPour pour;
             pour.date = check::date(check::field(f, "date", pp), pp + "/date");
             pour.pour_index = static_cast<int>(check::integer(check::field(f, "pour_index", pp), pp + "/pour_index", 1, 10));
@@ -304,6 +304,10 @@ PlanRequest parse_plan_request(const json::Value& v, const std::string& P) {
             if (!slots.insert({pour.date, pour.pour_index}).second) {
                 throw EngineError("INVALID_FIXED_POUR",
                                   "two fixed pours use " + pour.date + " #" + std::to_string(pour.pour_index), pp);
+            }
+            if (const json::Value* rf = f.find("refill")) {
+                if (!rf->is_bool()) throw EngineError("SCHEMA_VIOLATION", pp + "/refill: must be a boolean", pp + "/refill");
+                pour.refill = rf->as_bool();
             }
             const json::Array& items = check::array(check::field(f, "items", pp), pp + "/items");
             if (items.empty()) throw EngineError("SCHEMA_VIOLATION", pp + "/items: must not be empty", pp + "/items");
@@ -329,13 +333,17 @@ PlanRequest parse_plan_request(const json::Value& v, const std::string& P) {
                 else found->second += q;
                 total += q * req.orders[uo].unit_g;
             }
-            if (!is_lot_total_in_range(total, req.constraints)) {
+            // refill(確定した部品だけ)は下限に届かなくてよい(残りはエンジンが埋める)。上限は守る
+            const bool ok = pour.refill ? total <= req.constraints.pour_capacity_g
+                                        : is_lot_total_in_range(total, req.constraints);
+            if (!ok) {
                 throw EngineError("INVALID_FIXED_POUR",
                                   "fixed pour " + pour.date + " #" + std::to_string(pour.pour_index) + " total " +
                                       std::to_string(total) + " g is outside [" + std::to_string(req.constraints.min_fill_g) +
                                       ", " + std::to_string(req.constraints.pour_capacity_g) + "]",
                                   pp);
             }
+            pour.pinned = pour.items;
             req.fixed_pours.push_back(std::move(pour));
         }
     }

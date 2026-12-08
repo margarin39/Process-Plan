@@ -27,6 +27,12 @@ std::optional<std::vector<LotItem>> best_fill(const PlanRequest& req, const std:
                                               const std::vector<std::int64_t>& avail, std::int64_t lo,
                                               std::int64_t hi);
 
+// v0.4.0: 確定した部品だけ固定した湯入れ(fixed_pours[].refill)の残りの重さを、固定されていない受注で埋める。
+// 枠の昇順に1つずつ、合計が min_fill_g〜pour_capacity_g になる余りの最も少ない組み合わせ(best_fill、納期の早い受注を優先)を
+// items に足す。その湯入れで確定した受注は足さない(確定した個数を変えない)。作れなければ足さずに残す
+// (plan は LOT_OUT_OF_RANGE の violation を出す)。plan / lots / schedule / evaluate の入口で、読んだ直後に1回だけ呼ぶ。
+void fill_refill_pours(PlanRequest& req);
+
 // 受注の添字を納期の昇順(同じなら入力の順)に並べたもの
 std::vector<int> orders_by_due(const PlanRequest& req);
 

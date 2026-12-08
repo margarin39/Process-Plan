@@ -222,6 +222,36 @@ std::vector<Lot> build_baseline_lots(const PlanRequest& req, std::vector<std::in
 
 }  // namespace
 
+void fill_refill_pours(PlanRequest& req) {
+    std::vector<std::size_t> idx;
+    for (std::size_t i = 0; i < req.fixed_pours.size(); ++i) {
+        if (req.fixed_pours[i].refill) idx.push_back(i);
+    }
+    std::sort(idx.begin(), idx.end(), [&](std::size_t a, std::size_t b) {
+        const FixedPour& x = req.fixed_pours[a];
+        const FixedPour& y = req.fixed_pours[b];
+        if (x.date != y.date) return x.date < y.date;
+        return x.pour_index < y.pour_index;
+    });
+    const auto& c = req.constraints;
+    const std::vector<int> by_due = orders_by_due(req);
+    for (std::size_t i : idx) {
+        std::vector<std::int64_t> avail = unfixed_quantities(req);
+        FixedPour& f = req.fixed_pours[i];
+        std::int64_t pinned_g = 0;
+        std::vector<int> cand;
+        for (const auto& [o, q] : f.pinned) pinned_g += q * req.orders[static_cast<std::size_t>(o)].unit_g;
+        if (pinned_g >= c.min_fill_g) continue;  // もう範囲に入っている
+        for (int o : by_due) {
+            const bool pinned = std::any_of(f.pinned.begin(), f.pinned.end(), [&](const auto& x) { return x.first == o; });
+            if (!pinned && avail[static_cast<std::size_t>(o)] > 0) cand.push_back(o);
+        }
+        auto fill = best_fill(req, cand, avail, c.min_fill_g - pinned_g, c.pour_capacity_g - pinned_g);
+        if (!fill) continue;
+        for (const auto& it : *fill) f.items.emplace_back(it.order, it.quantity);
+    }
+}
+
 LotSet build_lot_set(const PlanRequest& req) {
     LotSet set;
     // 固定の湯入れ(fixed_pours)に入っている分は詰めない
