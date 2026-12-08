@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ProcessPlanningOS アプリ API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     アプリ層(Python ローカルサーバー)が UI に出す API の契約案。提供: アプリ層担当 / 使う側: UI 担当。
 
@@ -20,6 +20,11 @@ info:
     - 急な注文の再計算(オーナー決定 2026-12-06、v0.3.0): `POST /plans/{plan_id}/replan` で、元の計画の湯入れのうち
       基準日(as_of、既定は今日)から直近 N 稼働日(既定は設定の fixed_working_days = 2)にあるものと、鍵を付けた湯入れを固定し、
       残りを今の受注で組み直した新しい計画(下書き)を作る。鍵は手直しの lock_pour / unlock_pour で付け外しする。
+    - 受注・部品ごとの確定(オーナー要望 2026-12-08、v0.4.0): 計画全体の確定(`POST /plans/{plan_id}/confirm`)とは別に、
+      受注ごと(その受注の、計画に入っている部品すべて)や部品ごと(1つの湯入れの中の1つの受注)に確定できる。
+      手直しの confirm_items / unconfirm_items で付け外しし(湯入れは変えず版が上がる。元に戻せる)、確定した部品は動かせない。
+      再計算では、確定した部品を日・回・個数を変えずに残し、その湯入れの残りの重さを他の受注で埋め直す。確定していない部品は
+      新しい注文と一緒に組み直す。
     - 変更のルール: 形の変更は UI 担当の確認を得てから。廃止は1版前に予告する(組織・指示系統 第4節)。
 servers:
   - url: http://127.0.0.1:8765/api/v1
@@ -534,7 +539,12 @@ paths:
         新しい計画(下書き、version 0、base_plan_id = この計画)を作って 201 で返す。この計画は変えない。
         - 固定する湯入れ: as_of 以降で、as_of から数えて horizon_working_days 番目の稼働日まで(fixed_until)にあるもの(fixed_reason = HORIZON)と、
           as_of 以降で鍵の付いたもの(fixed_reason = LOCKED。両方に当たれば LOCKED)。日・回・中身・湯入れの番号(lot_no)は変えない。鍵は新しい計画に引き継ぐ。
-        - as_of より前の湯入れ: この計画が確定済みなら「済み」とみなして受注数量から引く(再計算を重ねたときは前の分も引く)。下書きなら引かない。
+        - 確定した部品(v0.4.0): 上の固定に当たらない湯入れでも、as_of 以降の確定した部品は日・回・個数・湯入れの番号を変えずに残し、
+          その湯入れの残りの重さをエンジンが他の受注(確定していない部品や新しい注文)で埋め直す。下限に届く組み合わせがなければ、
+          確定した部品だけの湯入れになり violations に LOT_OUT_OF_RANGE が出る(手直しで直すまで計画全体の確定はできない)。
+          確定は新しい計画に引き継ぐ。確定した部品が期間の外にあれば 422。
+        - as_of より前の湯入れ: この計画が確定済みなら「済み」とみなして受注数量から引く(再計算を重ねたときは前の分も引く)。
+          下書きなら、確定した部品だけを引く(v0.4.0)。
         - 対象の受注: status=open の受注すべてと、固定の湯入れに入っている受注。期間は as_of 〜 period_to。
         - 鍵の付いた湯入れが期間の外にある、受注の数量が固定の湯入れの個数より少ない、などは 422。
         - 作成と同じく、エンジンの入力と結果を記録してから返す(記録に失敗したら 500)。
@@ -881,13 +891,14 @@ components:
         note: { type: [string, "null"], maxLength: 2000 }
     PlanSummary:
       type: object
-      required: [id, created_at, period_from, period_to, state, pour_count, unassigned_kg, late_order_count, remainder_rate, adjustment_count]
+      required: [id, created_at, period_from, period_to, state, pour_count, unassigned_kg, late_order_count, remainder_rate, adjustment_count, confirmed_item_count]
       properties:
         id: { type: integer }
         created_at: { type: string, format: date-time }
         period_from: { type: string, format: date }
         period_to: { type: string, format: date }
         state: { type: string, enum: [draft, confirmed] }
+        confirmed_item_count: { type: integer, minimum: 0, description: 最新の版で受注・部品ごとに確定した部品(湯入れ × 受注)の数(v0.4.0) }
         pour_count: { type: integer }
         unassigned_kg: { $ref: "#/components/schemas/Kg" }
         late_order_count: { type: integer }
@@ -895,7 +906,7 @@ components:
         adjustment_count: { type: integer }
     Plan:
       type: object
-      required: [id, created_at, period_from, period_to, state, version, engine_version, settings, pours, unassigned, orders, evaluation, baseline_evaluation, difference, violations, base_plan_id, fixed_until, replan_horizon_until]
+      required: [id, created_at, period_from, period_to, state, version, engine_version, settings, pours, unassigned, orders, evaluation, baseline_evaluation, difference, violations, base_plan_id, fixed_until, replan_horizon_until, confirmed_item_count]
       properties:
         id: { type: integer }
         created_at: { type: string, format: date-time }
@@ -936,7 +947,7 @@ components:
           description: 受注ごとのまとめ(遅れの一覧に使う)
           items:
             type: object
-            required: [order_id, order_code, due_date, quantity, scheduled_quantity, unassigned_quantity, completion_date, late_days]
+            required: [order_id, order_code, due_date, quantity, scheduled_quantity, unassigned_quantity, completion_date, late_days, confirmed_quantity]
             properties:
               order_id: { type: integer }
               order_code: { type: string }
@@ -946,6 +957,7 @@ components:
               unassigned_quantity: { type: integer }
               completion_date: { type: [string, "null"], format: date }
               late_days: { type: [integer, "null"], description: 遅れ日数(稼働日で数える) }
+              confirmed_quantity: { type: integer, minimum: 0, description: 受注・部品ごとに確定した個数(v0.4.0) }
         evaluation: { $ref: "#/components/schemas/Evaluation" }
         baseline_evaluation: { $ref: "#/components/schemas/Evaluation" }
         difference:
@@ -961,7 +973,11 @@ components:
           type: array
           description: 確定を妨げる箇所(手直しで下限〜上限を外れた湯入れなど)。エンジンの出力そのまま、空なら確定できる
           items: { $ref: "#/components/schemas/Violation" }
-        confirmed_at: { type: [string, "null"], format: date-time }
+        confirmed_at: { type: [string, "null"], format: date-time, description: 計画全体を確定した日時 }
+        confirmed_item_count:
+          type: integer
+          minimum: 0
+          description: 受注・部品ごとに確定した部品(湯入れ × 受注)の数(v0.4.0)。計画全体の確定(state = confirmed)とは別に数える
         base_plan_id: { type: [integer, "null"], description: 再計算の元にした計画(再計算でなければ null。v0.3.0) }
         fixed_until:
           type: [string, "null"]
@@ -985,7 +1001,7 @@ components:
           type: array
           items:
             type: object
-            required: [order_id, order_code, part_code, part_name, quantity, weight_kg, due_date, late_days]
+            required: [order_id, order_code, part_code, part_name, quantity, weight_kg, due_date, late_days, confirmed]
             properties:
               order_id: { type: integer }
               order_code: { type: string }
@@ -995,6 +1011,11 @@ components:
               weight_kg: { $ref: "#/components/schemas/Kg" }
               due_date: { type: string, format: date }
               late_days: { type: integer, minimum: 0, description: 遅れ日数(稼働日で数える)。0 なら納期内 }
+              confirmed:
+                type: boolean
+                description: |
+                  受注・部品ごとに確定した部品か(v0.4.0)。確定した部品は手直しで動かせず(422)、再計算でも日・回・個数を変えない。
+                  再計算で引き継いだ確定も true。計画全体の確定(state = confirmed)だけでは true にならない
         money:
           type: object
           required: [remelt_amount_yen, loss_amount_yen]
@@ -1030,7 +1051,7 @@ components:
       type: object
       required: [code, message]
       properties:
-        code: { type: string, enum: [LOT_OUT_OF_RANGE, DAY_NOT_AVAILABLE, POUR_SLOT_FULL, DUPLICATE_SLOT, QUANTITY_MISMATCH, UNKNOWN_ORDER, FIXED_POUR_CHANGED] }
+        code: { type: string, enum: [LOT_OUT_OF_RANGE, DAY_NOT_AVAILABLE, POUR_SLOT_FULL, DUPLICATE_SLOT, QUANTITY_MISMATCH, UNKNOWN_ORDER, FIXED_POUR_CHANGED, FIXED_ITEM_CHANGED], description: "FIXED_ITEM_CHANGED(v0.4.0): 再計算で引き継いだ確定した部品が、元の湯入れに同じ個数で残っていない" }
         message: { type: string, description: 画面にそのまま出せる日本語 }
         date: { type: [string, "null"], format: date }
         pour_index: { type: [integer, "null"] }
@@ -1045,10 +1066,13 @@ components:
         湯入れの中の部品を別の湯入れ(または空いた枠に作る新しい湯入れ)へ動かす = move_item、
         計画に入らなかった部品(unassigned)を湯入れや空いた枠へ入れる = move_item(from_lot_no = null)、元に戻す = revert、
         湯入れに鍵を付ける/外す = lock_pour / unlock_pour(v0.3.0。湯入れは変えず、版が上がる。鍵は再計算で固定する印で、手直しは止めない)。
+        受注・部品ごとに確定する/外す = confirm_items / unconfirm_items(v0.4.0。湯入れは変えず、版が上がる)。
+        確定した部品を動かす move_item、確定した部品のある湯入れの move_pour / swap_pours は 422(先に確定を外す)。
+        確定した部品のある湯入れへ、ほかの受注の部品を出し入れするのはできる。
       required: [kind, reason]
       additionalProperties: false
       properties:
-        kind: { type: string, enum: [move_item, move_pour, swap_pours, revert, lock_pour, unlock_pour] }
+        kind: { type: string, enum: [move_item, move_pour, swap_pours, revert, lock_pour, unlock_pour, confirm_items, unconfirm_items] }
         base_version: { type: integer, minimum: 0, description: 手直しの元にした版。現在の版と違えば 409 }
         move_item:
           type: object
@@ -1101,6 +1125,24 @@ components:
           required: [lot_no]
           properties:
             lot_no: { type: string }
+        confirm_items:
+          type: object
+          description: |
+            kind=confirm_items: 受注・部品ごとに確定する(v0.4.0)。lot_no を省けば受注ごと(その受注の、計画に入っている部品すべて)、
+            lot_no を指定すればその湯入れの部品だけ。すでに全部確定していれば 422。記録の detail には、確定した部品の一覧 items が足される
+          required: [order_id]
+          additionalProperties: false
+          properties:
+            order_id: { type: integer }
+            lot_no: { type: [string, "null"] }
+        unconfirm_items:
+          type: object
+          description: "kind=unconfirm_items: 受注・部品ごとの確定を外す(v0.4.0)。指定の仕方は confirm_items と同じ。確定した部品がなければ 422"
+          required: [order_id]
+          additionalProperties: false
+          properties:
+            order_id: { type: integer }
+            lot_no: { type: [string, "null"] }
         reason: { type: [string, "null"], maxLength: 2000, description: 空欄でも受け付けるが、UI は入力を促す }
     Adjustment:
       type: object
@@ -1109,7 +1151,7 @@ components:
         id: { type: integer }
         plan_id: { type: integer }
         version: { type: integer, minimum: 1, description: この手直しでできた版 }
-        kind: { type: string, enum: [move_item, move_pour, swap_pours, revert, lock_pour, unlock_pour] }
+        kind: { type: string, enum: [move_item, move_pour, swap_pours, revert, lock_pour, unlock_pour, confirm_items, unconfirm_items] }
         detail: { type: object }
         reason: { type: [string, "null"] }
         created_at: { type: string, format: date-time }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""テスト用の代わりのエンジン(ppos-engine と同じ入出力。contracts/engine/README.md v0.3.0)。
+"""テスト用の代わりのエンジン(ppos-engine と同じ入出力。contracts/engine/README.md v0.4.0)。
 
 本物のエンジン(engine/、E1・E2 が実装中)ができるまで、アプリ層の統合テストに使う。計画の質は問わない:
 納期順に先頭から 上限まで詰め、下限に届けば1回の湯入れにし、空いた枠に先頭から並べるだけ(= 比較基準と同じ)。
@@ -11,7 +11,7 @@ import json
 import sys
 from decimal import ROUND_HALF_UP, Decimal
 
-CONTRACT = "0.3.0"
+CONTRACT = "0.4.0"
 VERSION = "0.0.0-fake"
 
 
@@ -60,7 +60,7 @@ def late_days(req, due: str, day: str) -> int:
     return sum(1 for w in req["working_days"] if due < w <= day)
 
 
-def evaluate_schedule(req, parts, slots, weights, fixed_lots=frozenset()):
+def evaluate_schedule(req, parts, slots, weights, fixed_lots=frozenset(), fixed_orders=None):
     """slots: [{date, pour_index, lot_id, items[{order_id, quantity}]}] → (schedule, orders, unassigned, evaluation)"""
     cons, pricing = req["constraints"], req["pricing"]
     cap = cons["pour_capacity_g"]
@@ -85,7 +85,11 @@ def evaluate_schedule(req, parts, slots, weights, fixed_lots=frozenset()):
         if not items:
             continue
         rem = max(cap - total, 0)
+        fo = (fixed_orders or {}).get(s["lot_id"], set())
+        if s["lot_id"] in fixed_lots:
+            fo = {i["order_id"] for i in items}
         schedule.append({"date": s["date"], "pour_index": s["pour_index"], "fixed": s["lot_id"] in fixed_lots,
+                         "fixed_order_ids": [i["order_id"] for i in items if i["order_id"] in fo],
                          "lot": {"lot_id": s["lot_id"], "items": items, "total_g": total, "remainder_g": rem,
                                  "earliest_due_date": min(orders[i["order_id"]]["due_date"] for i in items)},
                          "remainder_rate": rate6(rem, cap), "late_items": late,
@@ -124,7 +128,8 @@ def evaluate_schedule(req, parts, slots, weights, fixed_lots=frozenset()):
 
 
 def fixed_slots(req, parts):
-    """fixed_pours を検査し、(固定の並び, 使った枠, 受注ごとの固定の個数) を返す(エンジン契約 v0.3.0)。"""
+    """fixed_pours を検査し、(固定の並び, 使った枠, 受注ごとの固定の個数, lot_id) を返す(エンジン契約 v0.3.0)。
+    v0.4.0 の refill は、確定した部品のあとに、納期順に上限まで詰めた他の受注を足す(下限に届かなければ足さない)。"""
     cons = req["constraints"]
     avail = {d["date"]: d["pour_count"] for d in req["available_days"]}
     orders = {o["order_id"]: o for o in req["orders"]}
@@ -138,17 +143,33 @@ def fixed_slots(req, parts):
                 error("INVALID_FIXED_POUR", f"unknown order {it['order_id']}", req["request_id"])
             total += parts[o["part_id"]]["weight_g"] * it["quantity"]
             qty[o["order_id"]] = qty.get(o["order_id"], 0) + it["quantity"]
-        if slot in used or fp["pour_index"] > avail.get(fp["date"], 0) \
-                or not cons["min_fill_g"] <= total <= cons["pour_capacity_g"]:
+        lo = 0 if fp.get("refill") else cons["min_fill_g"]
+        if slot in used or fp["pour_index"] > avail.get(fp["date"], 0) or not lo <= total <= cons["pour_capacity_g"]:
             error("INVALID_FIXED_POUR", f"bad fixed pour {slot}", req["request_id"])
         used.add(slot)
         lot_id = fp.get("lot_id") or f"F{n:04d}"
         ids.add(lot_id)
         placed.append({"date": fp["date"], "pour_index": fp["pour_index"], "lot_id": lot_id,
-                       "items": [dict(it) for it in fp["items"]]})
+                       "items": [dict(it) for it in fp["items"]], "refill": bool(fp.get("refill")),
+                       "pinned": {it["order_id"] for it in fp["items"]}, "total": total})
     for oid, q in qty.items():
         if q > orders[oid]["quantity"]:
             error("INVALID_FIXED_POUR", f"fixed quantity over order {oid}", req["request_id"])
+    by_due = sorted(req["orders"], key=lambda o: (o["due_date"], o["order_id"]))
+    for p in sorted((p for p in placed if p["refill"]), key=lambda p: (p["date"], p["pour_index"])):
+        add, total = [], p["total"]
+        for o in by_due:
+            if o["order_id"] in p["pinned"]:
+                continue
+            w = parts[o["part_id"]]["weight_g"]
+            k = min(o["quantity"] - qty.get(o["order_id"], 0), (cons["pour_capacity_g"] - total) // w)
+            if k > 0:
+                add.append({"order_id": o["order_id"], "quantity": k})
+                total += k * w
+        if cons["min_fill_g"] <= total:
+            p["items"] += add
+            for it in add:
+                qty[it["order_id"]] = qty.get(it["order_id"], 0) + it["quantity"]
     return placed, used, qty, ids
 
 
@@ -224,9 +245,15 @@ def result(req, schedule, orders, unassigned, evaluation, baseline, stopped_by, 
 def cmd_plan(req):
     parts = check_request(req)
     placed, un = greedy(req, parts)
-    fixed_ids = {p["lot_id"] for p in fixed_slots(req, parts)[0]}
-    schedule, orders, ev = evaluate_schedule(req, parts, placed, req["settings"]["weights"], fixed_ids)
-    out(result(req, schedule, orders, unassigned_rows(parts, un), ev, ev, "converged", []))
+    fixed = fixed_slots(req, parts)[0]
+    fixed_ids = {p["lot_id"] for p in fixed if not p["refill"]}
+    pinned = {p["lot_id"]: p["pinned"] for p in fixed if p["refill"]}
+    schedule, orders, ev = evaluate_schedule(req, parts, placed, req["settings"]["weights"], fixed_ids, pinned)
+    cons = req["constraints"]
+    violations = [{"code": "LOT_OUT_OF_RANGE", "message": "refill pour could not be filled", "date": s["date"],
+                   "pour_index": s["pour_index"], "lot_id": s["lot"]["lot_id"], "total_g": s["lot"]["total_g"]}
+                  for s in schedule if not cons["min_fill_g"] <= s["lot"]["total_g"] <= cons["pour_capacity_g"]]
+    out(result(req, schedule, orders, unassigned_rows(parts, un), ev, ev, "converged", violations))
 
 
 def cmd_evaluate(body):
@@ -267,9 +294,21 @@ def cmd_evaluate(body):
             violations.append({"code": "QUANTITY_MISMATCH", "message": "scheduled more than ordered", "order_id": oid})
     # 固定の湯入れ(v0.3.0): 同じ枠に同じ中身で残っていれば fixed、そうでなければ FIXED_POUR_CHANGED
     by_slot = {(s["date"], s["pour_index"]): s for s in body["schedule"]}
-    kept = set()
+    kept, kept_items = set(), {}
     for fp in req.get("fixed_pours", []):
         s = by_slot.get((fp["date"], fp["pour_index"]))
+        if fp.get("refill"):   # v0.4.0: 確定した部品だけが同じ枠に同じ個数で残っていればよい
+            have = {i["order_id"]: i["quantity"] for i in (s["items"] if s else [])}
+            for it in fp["items"]:
+                if have.get(it["order_id"]) == it["quantity"]:
+                    kept_items.setdefault(s["lot_id"], set()).add(it["order_id"])
+                else:
+                    v = {"code": "FIXED_ITEM_CHANGED", "message": "confirmed item changed", "date": fp["date"],
+                         "pour_index": fp["pour_index"], "order_id": it["order_id"]}
+                    if fp.get("lot_id"):
+                        v["lot_id"] = fp["lot_id"]
+                    violations.append(v)
+            continue
         same = s is not None and sorted((i["order_id"], i["quantity"]) for i in s["items"]) == \
             sorted((i["order_id"], i["quantity"]) for i in fp["items"])
         if same:
@@ -280,7 +319,8 @@ def cmd_evaluate(body):
             if fp.get("lot_id"):
                 v["lot_id"] = fp["lot_id"]
             violations.append(v)
-    schedule, order_rows, ev = evaluate_schedule(req, parts, body["schedule"], req["settings"]["weights"], kept)
+    schedule, order_rows, ev = evaluate_schedule(req, parts, body["schedule"], req["settings"]["weights"], kept,
+                                                 kept_items)
     un = []
     for o in order_rows:
         if o["unassigned_quantity"]:
