@@ -207,6 +207,8 @@ export interface PlanSummary {
   late_order_count: number;
   remainder_rate: number | null;
   adjustment_count: number;
+  /** 受注・部品ごとに確定した部品の数(v0.4.0) */
+  confirmed_item_count: number;
 }
 
 export interface PourItem {
@@ -219,6 +221,8 @@ export interface PourItem {
   due_date: string;
   /** 遅れ日数(稼働日)。0 なら納期内 */
   late_days: number;
+  /** 受注・部品ごとに確定した部品(v0.4.0)。動かせず、再計算でも日と個数が変わらない */
+  confirmed: boolean;
 }
 
 export interface Pour {
@@ -258,6 +262,8 @@ export interface PlanOrder {
   completion_date: string | null;
   /** 遅れ日数(稼働日)。未割付があり完了日が決まらなければ null */
   late_days: number | null;
+  /** 受注・部品ごとに確定した個数(v0.4.0) */
+  confirmed_quantity: number;
 }
 
 export interface Evaluation {
@@ -281,7 +287,8 @@ export type ViolationCode =
   | "DUPLICATE_SLOT"
   | "QUANTITY_MISMATCH"
   | "UNKNOWN_ORDER"
-  | "FIXED_POUR_CHANGED";
+  | "FIXED_POUR_CHANGED"
+  | "FIXED_ITEM_CHANGED";
 
 export interface Violation {
   code: ViolationCode;
@@ -320,6 +327,8 @@ export interface Plan {
   };
   violations: Violation[];
   confirmed_at?: string | null;
+  /** 受注・部品ごとに確定した部品(湯入れ × 受注)の数。計画全体の確定とは別(v0.4.0) */
+  confirmed_item_count: number;
   /** 再計算の元にした計画(v0.3.0) */
   base_plan_id: number | null;
   /** 直近として固定した最後の日。再計算でない計画は null(v0.3.0) */
@@ -328,7 +337,21 @@ export interface Plan {
   replan_horizon_until: string | null;
 }
 
-export type AdjustmentKind = "move_item" | "move_pour" | "swap_pours" | "revert" | "lock_pour" | "unlock_pour";
+export type AdjustmentKind =
+  | "move_item"
+  | "move_pour"
+  | "swap_pours"
+  | "revert"
+  | "lock_pour"
+  | "unlock_pour"
+  | "confirm_items"
+  | "unconfirm_items";
+
+/** 受注・部品ごとの確定(v0.4.0)。lot_no を省けば受注ごと、指定すればその湯入れの部品だけ */
+export interface ConfirmItems {
+  order_id: number;
+  lot_no?: string | null;
+}
 
 export interface MoveItem {
   order_id: number;
@@ -348,6 +371,8 @@ export interface AdjustmentInput {
   revert?: { to_version: number };
   lock_pour?: { lot_no: string };
   unlock_pour?: { lot_no: string };
+  confirm_items?: ConfirmItems;
+  unconfirm_items?: ConfirmItems;
   reason: string | null;
 }
 

@@ -131,6 +131,14 @@ json::Value plan_result_json(const PlanRequest& req, const ScheduleResult& plan,
         s.set("date", p.date);
         s.set("pour_index", p.pour_index);
         s.set("fixed", p.fixed);
+        // 個数を固定した受注(lot.items の順)。v0.4.0
+        json::Array fixed_ids;
+        for (const auto& it : p.lot.items) {
+            if (std::find(p.fixed_orders.begin(), p.fixed_orders.end(), it.order) != p.fixed_orders.end()) {
+                fixed_ids.push_back(json::Value(req.orders[static_cast<std::size_t>(it.order)].order_id));
+            }
+        }
+        s.set("fixed_order_ids", json::Value(std::move(fixed_ids)));
         s.set("lot", e1::lot_json(req, p.lot, p.lot_id));
         const std::int64_t rem = lot_remainder(req, p.lot);
         s.set("remainder_rate", json::Value::raw_number(rate_text(rem, req.constraints.pour_capacity_g)));
@@ -213,8 +221,11 @@ void add_fixed_and_number(const PlanRequest& req, std::vector<Placement>& placem
         p.pour_index = f.pour_index;
         for (const auto& [o, q] : f.items) p.lot.items.push_back(LotItem{o, q});
         normalize_lot(req, p.lot);
-        p.fixed = true;
+        // refill(確定した部品だけ固定)は、埋めた分を含めて動かさないが fixed にはしない(手直しで埋めた分は動かせる)
+        p.fixed = !f.refill;
+        for (const auto& [o, q] : f.pinned) p.fixed_orders.push_back(o);
         p.lot_id = f.lot_id;
+        p.given_id = !f.lot_id.empty();
         placements.push_back(std::move(p));
     }
     std::sort(placements.begin(), placements.end(), [](const Placement& a, const Placement& b) {
@@ -224,10 +235,10 @@ void add_fixed_and_number(const PlanRequest& req, std::vector<Placement>& placem
     // 固定の湯入れは渡された lot_id のまま。ほかは枠の順に連番(固定の lot_id と重ならない番号を使う)
     std::set<std::string> taken;
     for (const auto& p : placements)
-        if (p.fixed && !p.lot_id.empty()) taken.insert(p.lot_id);
+        if (p.given_id) taken.insert(p.lot_id);
     std::size_t n = 0;
     for (auto& p : placements) {
-        if (p.fixed && !p.lot_id.empty()) continue;
+        if (p.given_id) continue;
         do {
             p.lot_id = lot_id(prefix, ++n);
         } while (taken.count(p.lot_id) != 0);
@@ -243,7 +254,7 @@ ScheduleResult schedule_in_order(const PlanRequest& req, const std::vector<Lot>&
         if (i < slots.size()) {
             Lot lot = lots[i];
             normalize_lot(req, lot);
-            r.placements.push_back(Placement{slots[i].date, slots[i].pour_index, "", std::move(lot), false});
+            r.placements.push_back(Placement{slots[i].date, slots[i].pour_index, "", std::move(lot), false, false, {}});
         } else {
             for (const auto& it : lots[i].items) r.unassigned[static_cast<std::size_t>(it.order)] += it.quantity;
         }
@@ -261,7 +272,8 @@ json::Value run_evaluate(const json::Value& input) {
     check::object(input, "");
     check::only_keys(input, {"contract_version", "request", "schedule"}, "");
     check_contract_version(input, "");
-    const PlanRequest req = parse_plan_request(check::field(input, "request", ""), "/request");
+    PlanRequest req = parse_plan_request(check::field(input, "request", ""), "/request");
+    e1::fill_refill_pours(req);  // 比較基準を plan と同じにするため
     const auto& c = req.constraints;
 
     struct Entry {
@@ -361,10 +373,42 @@ json::Value run_evaluate(const json::Value& input) {
                       &e, nullptr);
         }
         for (const auto& it : e.lot.items) plan.unassigned[static_cast<std::size_t>(it.order)] -= it.quantity;
-        plan.placements.push_back(Placement{e.date, e.pour_index, e.lot_id, e.lot, false});
+        plan.placements.push_back(Placement{e.date, e.pour_index, e.lot_id, e.lot, false, false, {}});
     }
     // 固定の湯入れ(fixed_pours)が同じ枠に同じ中身で残っているか
     for (const auto& f : req.fixed_pours) {
+        if (f.refill) {
+            // v0.4.0: 確定した部品だけが、同じ枠に同じ個数で残っていればよい(埋めた分は手直しで動かせる)
+            Placement* at = nullptr;
+            for (auto& p : plan.placements) {
+                if (p.date == f.date && p.pour_index == f.pour_index) {
+                    at = &p;
+                    break;
+                }
+            }
+            for (const auto& [o, q] : f.pinned) {
+                const LotItem* it = nullptr;
+                if (at != nullptr) {
+                    for (const auto& x : at->lot.items)
+                        if (x.order == o) it = &x;
+                }
+                if (it != nullptr && it->quantity == q) {
+                    at->fixed_orders.push_back(o);
+                    continue;
+                }
+                const std::string& oid = req.orders[static_cast<std::size_t>(o)].order_id;
+                json::Value v;
+                v.set("code", "FIXED_ITEM_CHANGED");
+                v.set("message", "confirmed item of order " + oid + " in " + f.date + " #" + std::to_string(f.pour_index) +
+                                     " was moved or changed");
+                v.set("date", f.date);
+                v.set("pour_index", f.pour_index);
+                if (!f.lot_id.empty()) v.set("lot_id", f.lot_id);
+                v.set("order_id", oid);
+                violations.push_back(std::move(v));
+            }
+            continue;
+        }
         Lot want;
         for (const auto& [o, q] : f.items) want.items.push_back(LotItem{o, q});
         normalize_lot(req, want);
@@ -382,6 +426,7 @@ json::Value run_evaluate(const json::Value& input) {
         }
         if (match != nullptr) {
             match->fixed = true;
+            for (const auto& it : match->lot.items) match->fixed_orders.push_back(it.order);
             continue;
         }
         json::Value v;

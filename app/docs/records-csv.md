@@ -81,6 +81,7 @@ ZIP の中の `columns.csv` にも同じ定義を入れる。この文書は `py
 | due_date | 日付 | 納期 |
 | late_days | 日 | 遅れ日数(稼働日で数える。0 = 納期内) |
 | unassigned_reason |  | 計画に入らなかった理由(CANNOT_FILL = 下限に届かない / NO_AVAILABLE_DAY = 枠が足りない) |
+| confirmed |  | その版で受注・部品ごとに確定していたか(true/false。計画に入らなかった部品は空欄) |
 
 ## plan_adjustments.csv
 
@@ -89,7 +90,7 @@ ZIP の中の `columns.csv` にも同じ定義を入れる。この文書は `py
 | plan_id |  | 計画作成の ID |
 | version |  | この手直しでできた版 |
 | created_at | 日時 | 手直しした日時 |
-| kind |  | move_item = 部品を移す / move_pour = 湯入れを動かす / swap_pours = 入れ替え / revert = 元に戻す |
+| kind |  | move_item = 部品を移す / move_pour = 湯入れを動かす / swap_pours = 入れ替え / revert = 元に戻す / lock_pour・unlock_pour = 鍵を付ける・外す / confirm_items・unconfirm_items = 受注・部品ごとに確定する・外す |
 | detail | JSON | 何をどう変えたか |
 | reason |  | 手直しの理由(空欄可) |
 | violation_count | 件 | 手直し後に残った、確定を妨げる箇所の数 |

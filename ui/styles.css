@@ -247,6 +247,17 @@ tr.drag-row:hover td:first-child::before { content: "⋮⋮ "; color: #b0b5bb; f
 .mark-lock, .mark-fixed { font-size: 11px; }
 .lock-row { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 12px; flex-wrap: wrap; }
 .lock-btn.on { background: #3b4148; border-color: #3b4148; color: #fff; }
+/* 受注・部品ごとの確定(v0.4.0) */
+.state.partial { background: #e3f4ea; color: var(--ok); }
+.mark-confirmed { font-size: 11px; color: var(--ok); font-weight: 600; }
+.pour.has-confirmed { box-shadow: inset 3px 0 0 var(--ok); }
+.item.confirmed { border-color: #9bd3b0; background: #f0faf4; }
+.item.confirmed .grip { color: var(--ok); letter-spacing: 0; }
+.badge.confirmed { background: var(--ok); color: #fff; }
+.confirm-btns { display: inline-flex; gap: 4px; margin-left: auto; }
+.confirm-btn { font-size: 11px; padding: 1px 6px; }
+.confirm-btn.on { background: var(--ok); border-color: var(--ok); color: #fff; }
+.small { font-size: 12px; }
 .date-input { font: inherit; padding: 3px 6px; border: 1px solid var(--line); border-radius: 4px; }
 .dlg-warn { margin: 0; padding: 8px 10px; border-left: 3px solid var(--warn); background: #fff7ed; color: #9a3412; }
 

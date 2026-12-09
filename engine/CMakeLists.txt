@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(ppos_engine VERSION 0.2.0 LANGUAGES CXX)
+project(ppos_engine VERSION 0.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -48,7 +48,7 @@ target_link_libraries(ppos-engine PRIVATE ppos_cli)
 
 enable_testing()
 add_test(NAME version COMMAND ppos-engine version)
-set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "\"contract_version\":\"0.3.0\"")
+set_tests_properties(version PROPERTIES PASS_REGULAR_EXPRESSION "\"contract_version\":\"0.4.0\"")
 add_test(NAME unknown_command COMMAND ppos-engine no-such-command)
 set_tests_properties(unknown_command PROPERTIES WILL_FAIL TRUE)
 

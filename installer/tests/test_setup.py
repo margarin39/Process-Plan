@@ -132,7 +132,7 @@ def test_install_serve_reinstall_uninstall_keeps_records(env):
 
     start_server(env)
     h = http(env, "GET", "/api/v1/health")
-    assert h["status"] == "ok" and h["schema_version"] == "0004" and h["engine_version"]
+    assert h["status"] == "ok" and h["schema_version"] == "0005" and h["engine_version"]
     assert "<title>ppos</title>" in http(env, "GET", "/")
     # 記録の代わりに、利用者が足した祝日を1件残す
     http(env, "PUT", "/api/v1/holidays/2027-06-15", {"name": "創立記念日"})
@@ -188,4 +188,4 @@ def test_resumes_after_roles_half_created(env):
                    env=pg_env, check=True, capture_output=True)
     install(env)
     start_server(env)
-    assert http(env, "GET", "/api/v1/health")["schema_version"] == "0004"
+    assert http(env, "GET", "/api/v1/health")["schema_version"] == "0005"
