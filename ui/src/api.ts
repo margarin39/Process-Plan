@@ -155,6 +155,13 @@ export interface PlanCreateInput {
   note?: string | null;
 }
 
+/** 祝日(F8)。is_builtin = 同梱データ(2026〜2027 年の国民の祝日) */
+export interface Holiday {
+  date: string;
+  name: string;
+  is_builtin: boolean;
+}
+
 export interface CalendarOverrideInput {
   is_working: boolean;
   pour_count?: number | null;
@@ -422,6 +429,11 @@ export interface Api {
   getCalendar(from: string, to: string, planId?: number): Promise<{ days: CalendarDay[] }>;
   setCalendarOverride(date: string, input: CalendarOverrideInput): Promise<CalendarDay>;
   clearCalendarOverride(date: string): Promise<CalendarDay>;
+  /** その年の祝日(日付の昇順) */
+  listHolidays(year: number): Promise<{ items: Holiday[] }>;
+  /** 祝日を追加する。その日がすでに祝日なら名前を変える */
+  upsertHoliday(date: string, name: string): Promise<Holiday>;
+  deleteHoliday(date: string): Promise<void>;
   listPlans(limit?: number, offset?: number): Promise<Page<PlanSummary>>;
   getPlan(planId: number): Promise<Plan>;
   listAdjustments(planId: number): Promise<{ items: Adjustment[] }>;
@@ -518,6 +530,15 @@ export class HttpApi implements Api {
   }
   clearCalendarOverride(date: string): Promise<CalendarDay> {
     return this.request("DELETE", `/calendar/${date}`);
+  }
+  listHolidays(year: number): Promise<{ items: Holiday[] }> {
+    return this.request("GET", `/holidays?year=${year}`);
+  }
+  upsertHoliday(date: string, name: string): Promise<Holiday> {
+    return this.request("PUT", `/holidays/${date}`, { name });
+  }
+  deleteHoliday(date: string): Promise<void> {
+    return this.request("DELETE", `/holidays/${date}`);
   }
   listPlans(limit = 50, offset = 0): Promise<Page<PlanSummary>> {
     return this.request("GET", `/plans?limit=${limit}&offset=${offset}`);

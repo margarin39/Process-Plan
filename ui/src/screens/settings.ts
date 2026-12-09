@@ -38,7 +38,7 @@ export class SettingsScreen implements Screen {
       h(
         "header",
         { class: "screen-head" },
-        h("div", {}, h("h1", {}, "設定"), h("p", { class: "muted" }, "変えた値は、これから作る計画と再計算から使います。作った計画の値は変わりません。")),
+        h("div", {}, h("h1", {}, "設定"), h("p", { class: "muted" }, "変えた値は、これから作る計画と再計算から使います。作った計画の値は変わりません。祝日と会社の休みは ", h("a", { href: "#/holidays" }, "祝日"), " で変えます。")),
       ),
       h("div", { class: "cards" }, this.renderPlant(), this.renderPricing()),
     );

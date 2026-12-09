@@ -300,3 +300,51 @@ export function ordersFromPaste(text: string, partIdByCode: Map<string, number>)
   });
   return out;
 }
+
+// ---- 祝日(F8) ----
+
+/** 祝日をまとめて追加できる日数の上限(年末年始・お盆の休みを 1 回で入れられる長さ) */
+export const MAX_HOLIDAY_SPAN_DAYS = 31;
+/** アプリ API が受け付ける年(listHolidays の year と同じ範囲) */
+export const HOLIDAY_YEAR_MIN = 2026;
+export const HOLIDAY_YEAR_MAX = 2100;
+
+export interface HolidayForm {
+  /** 日付(終わりの日を入れれば始まりの日) */
+  from: string;
+  /** 終わりの日(任意。空なら 1 日だけ) */
+  to?: string;
+  name: string;
+}
+
+/** 祝日の追加フォームを、登録する日付の一覧と名前にする */
+export function parseHolidayForm(f: HolidayForm): Parsed<{ dates: string[]; name: string }> {
+  const errors: FieldErrors = {};
+  const from = normalizeDate(f.from);
+  const toRaw = (f.to ?? "").trim();
+  const to = toRaw === "" ? from : normalizeDate(toRaw);
+  if (f.from.trim() === "") errors.date = "日付を入力してください";
+  else if (!from) errors.date = "日付は 2027-05-01 の形で入力してください";
+  else if (Number(from.slice(0, 4)) < HOLIDAY_YEAR_MIN || Number(from.slice(0, 4)) > HOLIDAY_YEAR_MAX)
+    errors.date = `${HOLIDAY_YEAR_MIN}〜${HOLIDAY_YEAR_MAX} 年の日付を入力してください`;
+  if (toRaw !== "" && !to) errors.to = "日付は 2027-05-05 の形で入力してください";
+  else if (from && to && !errors.date) {
+    if (to < from) errors.to = "始まりの日より後の日にしてください";
+    else if (Number(to.slice(0, 4)) > HOLIDAY_YEAR_MAX) errors.to = `${HOLIDAY_YEAR_MAX} 年までの日付を入力してください`;
+    else if (daysBetween(from, to) + 1 > MAX_HOLIDAY_SPAN_DAYS) errors.to = `まとめて入れられるのは ${MAX_HOLIDAY_SPAN_DAYS} 日までです`;
+  }
+  const name = f.name.trim();
+  if (name === "") errors.name = "名前を入力してください(例: 夏季休業)";
+  else if (name.length > 100) errors.name = "100 文字以内で入力してください";
+  return result(errors, () => {
+    const dates: string[] = [];
+    for (let d = from as string; d <= (to as string); d = nextDay(d)) dates.push(d);
+    return { dates, name };
+  });
+}
+
+function nextDay(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number) as [number, number, number];
+  const dt = new Date(Date.UTC(y, m - 1, d + 1));
+  return dt.toISOString().slice(0, 10);
+}

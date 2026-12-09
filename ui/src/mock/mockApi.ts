@@ -11,6 +11,7 @@ import {
   type CalendarOverrideInput,
   type Evaluation,
   type Health,
+  type Holiday,
   type Order,
   type OrderInput,
   type OrderPatch,
@@ -33,6 +34,7 @@ import {
   type Violation,
 } from "../api.js";
 import { addDays, isoWeekday } from "../dates.js";
+import { BUILTIN_HOLIDAYS } from "./holidays.js";
 import type { MockFixture, MockOrder } from "./types.js";
 
 interface LotState {
@@ -135,6 +137,8 @@ export class MockApi implements Api {
   private plant: Omit<PlantSettings, "min_fill_kg">;
   private readonly pricing: Pricing[] = [];
   private readonly days = new Map<string, DayState>();
+  /** 祝日(アプリ層の holidays 表)。カレンダーの holiday_name はここから引く */
+  private readonly holidays = new Map<string, Holiday>();
   private readonly plans: PlanState[] = [];
   private adjustmentSeq = 0;
   private readonly latencyMs: number;
@@ -171,7 +175,11 @@ export class MockApi implements Api {
         });
       }
     }
-    for (const d of fx.days) this.days.set(d.date, { ...d, override: d.override ? { ...d.override } : null });
+    for (const [date, name] of BUILTIN_HOLIDAYS) this.holidays.set(date, { date, name, is_builtin: true });
+    for (const d of fx.days) {
+      this.days.set(d.date, { ...d, override: d.override ? { ...d.override } : null });
+      if (d.holiday_name !== null && !this.holidays.has(d.date)) this.holidays.set(d.date, { date: d.date, name: d.holiday_name, is_builtin: true });
+    }
     this.plans.push({
       id: 1,
       settings: this.settingsSnapshot(),
@@ -218,7 +226,7 @@ export class MockApi implements Api {
 
   private dayAvailability(d: DayState): { default_working: boolean; is_available: boolean; pour_count: number } {
     const weekday = isoWeekday(d.date);
-    const default_working = weekday <= 5 && d.holiday_name === null;
+    const default_working = weekday <= 5 && !this.holidays.has(d.date);
     const is_available = d.override ? d.override.is_working : default_working;
     const pour_count = is_available ? d.override?.pour_count ?? this.plant.default_pours_per_day : 0;
     return { default_working, is_available, pour_count };
@@ -235,7 +243,7 @@ export class MockApi implements Api {
     return {
       date,
       weekday: isoWeekday(date),
-      holiday_name: d.holiday_name,
+      holiday_name: this.holidays.get(date)?.name ?? null,
       default_working: a.default_working,
       override: d.override,
       is_available: a.is_available,
@@ -1036,6 +1044,32 @@ export class MockApi implements Api {
     const d = this.dayState(date);
     this.days.set(date, { ...d, override: null });
     return this.toCalendarDay(date, null);
+  }
+
+  // ---- 祝日 ----
+
+  async listHolidays(year: number): Promise<{ items: Holiday[] }> {
+    await this.wait();
+    if (!Number.isInteger(year) || year < 2026 || year > 2100) throw invalid("year", "2026〜2100 の年を指定してください");
+    const items = [...this.holidays.values()].filter((h) => h.date.startsWith(`${year}-`)).sort((a, b) => (a.date < b.date ? -1 : 1));
+    return { items: clone(items) };
+  }
+
+  async upsertHoliday(date: string, name: string): Promise<Holiday> {
+    await this.wait();
+    const n = name.trim();
+    if (n === "") throw invalid("name", "名前を入力してください");
+    if (n.length > 100) throw invalid("name", "100 文字以内で入力してください");
+    // アプリ層と同じく、同梱の祝日の名前を変えても is_builtin はそのまま
+    const cur = this.holidays.get(date);
+    const rec: Holiday = { date, name: n, is_builtin: cur?.is_builtin ?? false };
+    this.holidays.set(date, rec);
+    return clone(rec);
+  }
+
+  async deleteHoliday(date: string): Promise<void> {
+    await this.wait();
+    if (!this.holidays.delete(date)) throw err(404, "NOT_FOUND", "祝日が見つかりません");
   }
 
   async listPlans(limit = 50, offset = 0): Promise<Page<PlanSummary>> {

@@ -345,6 +345,12 @@ table.list tr.current td { font-weight: 600; }
 .empty-state { max-width: 560px; margin: 48px auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 20px 28px; }
 .empty-state h2 { margin-top: 0; }
 .empty-state li { margin: 6px 0; }
+/* 祝日 */
+.year-nav { display: flex; align-items: center; gap: 10px; }
+.year-nav h2 { min-width: 9em; text-align: center; }
+.table-scroll.tall { max-height: 560px; }
+table.list tr.just-added td { background: #fff8db; }
+td.num-date { font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 1000px) {
   .two-col { grid-template-columns: 1fr; }
   .cards { grid-template-columns: 1fr; }
