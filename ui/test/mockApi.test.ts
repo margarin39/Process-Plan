@@ -223,3 +223,34 @@ test("湯入れ条件と単価を変えると、これから作る計画から�
   assert.ok(plan.pours.every((p) => p.total_kg <= 100));
   await assert.rejects(api.updatePlantSettings({ pour_capacity_kg: 1, remainder_tolerance_rate: 0.03, default_pours_per_day: 1 }), (e: unknown) => e instanceof ApiError && e.status === 422, "重い部品がある");
 });
+
+test("祝日を足す・名前を変える・消すと、カレンダーの既定の稼働に出る", async () => {
+  const api = new MockApi(FIXTURE, { now: fixed });
+  const y2027 = await api.listHolidays(2027);
+  assert.ok(y2027.items.length >= 16);
+  assert.ok(y2027.items.every((x) => x.is_builtin));
+  assert.deepEqual((await api.listHolidays(2028)).items, [], "2028 年は同梱していない");
+
+  // 平日(2027-02-15 月)を会社の休みにする
+  const before = (await api.getCalendar("2027-02-15", "2027-02-15")).days[0]!;
+  assert.equal(before.default_working, true);
+  const added = await api.upsertHoliday("2027-02-15", "創立記念日");
+  assert.deepEqual(added, { date: "2027-02-15", name: "創立記念日", is_builtin: false });
+  const after = (await api.getCalendar("2027-02-15", "2027-02-15")).days[0]!;
+  assert.equal(after.holiday_name, "創立記念日");
+  assert.equal(after.default_working, false);
+  assert.equal(after.pour_count, 0);
+
+  // 同梱の祝日の名前を変えても同梱のまま
+  const renamed = await api.upsertHoliday("2027-02-11", "建国記念日(工場休み)");
+  assert.equal(renamed.is_builtin, true);
+
+  // 同梱の祝日を消すと稼働日になる
+  await api.deleteHoliday("2027-02-23");
+  const d23 = (await api.getCalendar("2027-02-23", "2027-02-23")).days[0]!;
+  assert.equal(d23.holiday_name, null);
+  assert.equal(d23.default_working, true);
+  await assert.rejects(api.deleteHoliday("2027-02-23"), (e: unknown) => e instanceof ApiError && e.status === 404);
+  await assert.rejects(api.upsertHoliday("2027-03-01", " "), (e: unknown) => e instanceof ApiError && e.code === "VALIDATION_ERROR");
+  await assert.rejects(api.listHolidays(2025), (e: unknown) => e instanceof ApiError && e.status === 422);
+});
