@@ -11,8 +11,20 @@ import {
   type CalendarOverrideInput,
   type Evaluation,
   type Health,
+  type Order,
+  type OrderInput,
+  type OrderPatch,
+  type OrderQuery,
   type Page,
+  type Part,
+  type PartInput,
+  type PartPatch,
   type Plan,
+  type PlanCreateInput,
+  type PlantSettings,
+  type PlantSettingsInput,
+  type Pricing,
+  type PricingInput,
   type PlanOrder,
   type PlanSummary,
   type Pour,
@@ -39,8 +51,37 @@ interface VersionState {
   unassigned: { order_id: number; quantity: number; reason: "CANNOT_FILL" | "NO_AVAILABLE_DAY" }[];
 }
 
+/** 計画を作ったときの湯入れ条件・単価(写し) */
+interface PlanSettings {
+  pour_capacity_kg: number;
+  min_fill_kg: number;
+  unit_price_yen_per_kg: number | null;
+  remelt_loss_rate: number | null;
+}
+
+interface OrderRec extends MockOrder {
+  status: "open" | "closed";
+  note: string | null;
+  created_at: string;
+  updated_at: string;
+  /** 削除した(過去の計画の表示のために残す) */
+  deleted: boolean;
+}
+
+interface PartRec {
+  id: number;
+  code: string;
+  name: string;
+  weight_g: number;
+  is_active: boolean;
+  note: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 interface PlanState {
   id: number;
+  settings: PlanSettings;
   created_at: string;
   period_from: string;
   period_to: string;
@@ -60,7 +101,8 @@ interface DayState {
 }
 
 const WEIGHTS = { unfilled: 1_000_000, lateness: 1000, remainder: 1 };
-const DEFAULT_HORIZON = 2;
+const CODE_RE = /^[A-Za-z0-9._-]+$/;
+const FIXTURE_TIME = "2026-12-06T09:00:00+09:00";
 
 function clone<T>(v: T): T {
   return JSON.parse(JSON.stringify(v)) as T;
@@ -74,6 +116,10 @@ function err(status: number, code: ApiError["code"], message: string): ApiError 
   return new ApiError(status, { error: { code, message } });
 }
 
+function invalid(field: string, message: string): ApiError {
+  return new ApiError(422, { error: { code: "VALIDATION_ERROR", message: "入力に誤りがあります", fields: [{ field, message }] } });
+}
+
 export interface MockOptions {
   /** 応答までの待ち時間(ms)。画面で読み込み中の表示を確かめるため */
   latencyMs?: number;
@@ -83,7 +129,10 @@ export interface MockOptions {
 
 export class MockApi implements Api {
   readonly isMock = true;
-  private readonly orders = new Map<number, MockOrder>();
+  private readonly orders = new Map<number, OrderRec>();
+  private readonly parts = new Map<number, PartRec>();
+  private plant: Omit<PlantSettings, "min_fill_kg">;
+  private readonly pricing: Pricing[] = [];
   private readonly days = new Map<string, DayState>();
   private readonly plans: PlanState[] = [];
   private adjustmentSeq = 0;
@@ -93,11 +142,39 @@ export class MockApi implements Api {
   constructor(private readonly fx: MockFixture, opts: MockOptions = {}) {
     this.latencyMs = opts.latencyMs ?? 0;
     this.now = opts.now ?? (() => new Date().toISOString());
-    for (const o of fx.orders) this.orders.set(o.id, o);
+    this.plant = {
+      pour_capacity_kg: fx.settings.pour_capacity_kg,
+      remainder_tolerance_rate: round3(1 - fx.settings.min_fill_kg / fx.settings.pour_capacity_kg),
+      default_pours_per_day: fx.settings.default_pours_per_day,
+      fixed_working_days: 2,
+      updated_at: FIXTURE_TIME,
+    };
+    this.pricing.push({
+      unit_price_yen_per_kg: fx.settings.unit_price_yen_per_kg,
+      remelt_loss_rate: fx.settings.remelt_loss_rate,
+      note: "ダミーデータ",
+      created_at: FIXTURE_TIME,
+    });
+    for (const o of fx.orders) {
+      this.orders.set(o.id, { ...o, status: "open", note: null, created_at: FIXTURE_TIME, updated_at: FIXTURE_TIME, deleted: false });
+      if (!this.parts.has(o.part_id)) {
+        this.parts.set(o.part_id, {
+          id: o.part_id,
+          code: o.part_code,
+          name: o.part_name,
+          weight_g: o.weight_g,
+          is_active: true,
+          note: null,
+          created_at: FIXTURE_TIME,
+          updated_at: FIXTURE_TIME,
+        });
+      }
+    }
     for (const d of fx.days) this.days.set(d.date, { ...d, override: d.override ? { ...d.override } : null });
     this.plans.push({
       id: 1,
-      created_at: "2026-12-06T09:00:00+09:00",
+      settings: this.settingsSnapshot(),
+      created_at: FIXTURE_TIME,
       period_from: fx.period_from,
       period_to: fx.period_to,
       base_plan_id: null,
@@ -142,7 +219,7 @@ export class MockApi implements Api {
     const weekday = isoWeekday(d.date);
     const default_working = weekday <= 5 && d.holiday_name === null;
     const is_available = d.override ? d.override.is_working : default_working;
-    const pour_count = is_available ? d.override?.pour_count ?? this.fx.settings.default_pours_per_day : 0;
+    const pour_count = is_available ? d.override?.pour_count ?? this.plant.default_pours_per_day : 0;
     return { default_working, is_available, pour_count };
   }
 
@@ -202,14 +279,14 @@ export class MockApi implements Api {
 
   // ---- 計画の組み立て ----
 
-  private order(id: number): MockOrder {
+  private order(id: number): OrderRec {
     const o = this.orders.get(id);
     if (!o) throw err(422, "VALIDATION_ERROR", `受注 ${id} がありません`);
     return o;
   }
 
   private build(ps: PlanState, vs: VersionState, version: number): Plan {
-    const s = this.fx.settings;
+    const s = ps.settings;
     const cap = s.pour_capacity_kg;
     const money = (rem: number) => ({
       remelt_amount_yen: s.unit_price_yen_per_kg === null ? null : Math.round(rem * s.unit_price_yen_per_kg),
@@ -329,7 +406,7 @@ export class MockApi implements Api {
       } else slots.set(key, p.lot_no);
     }
 
-    const evaluation = this.evaluate(pours, unassigned, orders);
+    const evaluation = this.evaluate(pours, unassigned, orders, cap);
     const baseline = version === 0 ? evaluation : this.build(ps, ps.versions[0] as VersionState, 0).evaluation;
     const diffYen = (a: number | null, b: number | null) => (a === null || b === null ? null : a - b);
     const today = this.fx.today;
@@ -362,11 +439,11 @@ export class MockApi implements Api {
       confirmed_at: ps.confirmedAt,
       base_plan_id: ps.base_plan_id,
       fixed_until: ps.fixed_until,
-      replan_horizon_until: this.nthWorkingDay(today, DEFAULT_HORIZON, ps.period_to),
+      replan_horizon_until: this.nthWorkingDay(today, this.plant.fixed_working_days, ps.period_to),
     };
   }
 
-  private evaluate(pours: Pour[], unassigned: UnassignedItem[], orders: PlanOrder[]): Evaluation {
+  private evaluate(pours: Pour[], unassigned: UnassignedItem[], orders: PlanOrder[], cap: number): Evaluation {
     const total_metal_kg = round3(pours.reduce((a, p) => a + p.total_kg, 0));
     const total_remainder_kg = round3(pours.reduce((a, p) => a + p.remainder_kg, 0));
     const unassigned_kg = round3(unassigned.reduce((a, u) => a + u.weight_kg, 0));
@@ -381,7 +458,6 @@ export class MockApi implements Api {
       total: 0,
     };
     objective.total = objective.unfilled + objective.lateness + objective.remainder;
-    const cap = this.fx.settings.pour_capacity_kg;
     return {
       pour_count: pours.length,
       total_metal_kg,
@@ -515,31 +591,72 @@ export class MockApi implements Api {
     }
     const asOf = input.as_of ?? this.fx.today;
     const periodTo = input.period_to ?? base.period_to;
-    const horizon = input.horizon_working_days ?? DEFAULT_HORIZON;
+    const horizon = input.horizon_working_days ?? this.plant.fixed_working_days;
     if (horizon < 0 || horizon > 10) throw err(422, "VALIDATION_ERROR", "固定する稼働日数は 0〜10 で指定してください");
     if (periodTo < asOf) throw err(422, "VALIDATION_ERROR", "期間の終わりが基準日より前です");
     const fixedUntil = this.nthWorkingDay(asOf, horizon, periodTo);
     const { vs } = this.current(base);
-    const cap = Math.round(this.fx.settings.pour_capacity_kg * 1000);
-    const minFill = Math.round(this.fx.settings.min_fill_kg * 1000);
 
     // 済んだ分を差し引いた数量。対象は元の計画の受注と、その後に入った受注
     const quantities = new Map<number, number>();
-    for (const o of this.orders.values()) quantities.set(o.id, base.quantities.get(o.id) ?? o.quantity);
-    const lots: LotState[] = [];
+    for (const o of this.orders.values()) {
+      if (o.deleted || (o.status !== "open" && !base.quantities.has(o.id))) continue;
+      quantities.set(o.id, base.quantities.get(o.id) ?? o.quantity);
+    }
+    const fixedLots: LotState[] = [];
     for (const l of vs.lots) {
       if (l.date < asOf) {
         for (const it of l.items) quantities.set(it.order_id, (quantities.get(it.order_id) ?? 0) - it.quantity);
       } else if (l.locked || (fixedUntil !== null && l.date <= fixedUntil)) {
-        lots.push({ ...clone(l), fixed: true, fixed_reason: l.locked ? "LOCKED" : "HORIZON" });
+        fixedLots.push({ ...clone(l), fixed: true, fixed_reason: l.locked ? "LOCKED" : "HORIZON" });
       }
     }
     for (const [id, q] of [...quantities]) if (q <= 0) quantities.delete(id);
+    const settings = this.settingsSnapshot();
+    const { lots, unassigned } = this.pack(quantities, fixedLots, asOf, periodTo, settings);
+    return {
+      id: Math.max(...this.plans.map((p) => p.id)) + 1,
+      settings,
+      created_at: this.now(),
+      period_from: asOf,
+      period_to: periodTo,
+      base_plan_id: base.id,
+      fixed_until: fixedUntil,
+      quantities,
+      versions: [{ lots, unassigned }],
+      adjustments: [],
+      confirmedAt: null,
+    };
+  }
 
+  private settingsSnapshot(): PlanSettings {
+    const p = this.pricing[0] as Pricing;
+    return {
+      pour_capacity_kg: this.plant.pour_capacity_kg,
+      min_fill_kg: this.minFillKg(),
+      unit_price_yen_per_kg: p.unit_price_yen_per_kg,
+      remelt_loss_rate: p.remelt_loss_rate,
+    };
+  }
+
+  private minFillKg(): number {
+    return round3(this.plant.pour_capacity_kg * (1 - this.plant.remainder_tolerance_rate));
+  }
+
+  /** 数量を納期順に詰めて、固定の湯入れが無い枠へ順に置く(モックの簡易版。エンジンの結果ではない) */
+  private pack(
+    quantities: Map<number, number>,
+    fixedLots: LotState[],
+    from: string,
+    to: string,
+    settings: PlanSettings,
+  ): { lots: LotState[]; unassigned: VersionState["unassigned"] } {
+    const cap = Math.round(settings.pour_capacity_kg * 1000);
+    const minFill = Math.round(settings.min_fill_kg * 1000);
+    const lots = [...fixedLots];
     const left = new Map(quantities);
     for (const l of lots) for (const it of l.items) left.set(it.order_id, (left.get(it.order_id) ?? 0) - it.quantity);
 
-    // 残りを納期順に詰める
     const todo = [...left.entries()]
       .filter(([, q]) => q > 0)
       .map(([id, q]) => ({ o: this.order(id), q }))
@@ -565,10 +682,9 @@ export class MockApi implements Api {
     }
     const unassigned: VersionState["unassigned"] = cur.map((it) => ({ ...it, reason: "CANNOT_FILL" as const }));
 
-    // 固定の湯入れが無い枠へ順に置く
     const used = new Set(lots.map((l) => `${l.date}#${l.pour_index}`));
     const free: { date: string; pour_index: number }[] = [];
-    for (let d = asOf; d <= periodTo; d = addDays(d, 1)) {
+    for (let d = from; d <= to; d = addDays(d, 1)) {
       const a = this.dayAvailability(this.dayState(d));
       for (let i = 1; i <= a.pour_count; i++) if (!used.has(`${d}#${i}`)) free.push({ date: d, pour_index: i });
     }
@@ -580,18 +696,58 @@ export class MockApi implements Api {
       }
       lots.push({ lot_no: this.nextLotNo(lots), ...slot, locked: false, fixed: false, fixed_reason: null, items });
     }
+    return { lots, unassigned };
+  }
+
+  private partView(p: PartRec): Part {
+    return { id: p.id, code: p.code, name: p.name, weight_kg: round3(p.weight_g / 1000), is_active: p.is_active, note: p.note, created_at: p.created_at, updated_at: p.updated_at };
+  }
+
+  private orderView(o: OrderRec): Order {
     return {
-      id: Math.max(...this.plans.map((p) => p.id)) + 1,
-      created_at: this.now(),
-      period_from: asOf,
-      period_to: periodTo,
-      base_plan_id: base.id,
-      fixed_until: fixedUntil,
-      quantities,
-      versions: [{ lots, unassigned }],
-      adjustments: [],
-      confirmedAt: null,
+      id: o.id,
+      code: o.code,
+      part_id: o.part_id,
+      part_code: o.part_code,
+      part_name: o.part_name,
+      quantity: o.quantity,
+      due_date: o.due_date,
+      status: o.status,
+      note: o.note,
+      created_at: o.created_at,
+      updated_at: o.updated_at,
     };
+  }
+
+  private partRec(id: number): PartRec {
+    const p = this.parts.get(id);
+    if (!p) throw err(404, "NOT_FOUND", "部品が見つかりません");
+    return p;
+  }
+
+  private orderRec(id: number): OrderRec {
+    const o = this.orders.get(id);
+    if (!o || o.deleted) throw err(404, "NOT_FOUND", "受注が見つかりません");
+    return o;
+  }
+
+  private checkPartFields(input: Partial<PartInput>, selfId: number | null): void {
+    if (input.code !== undefined) {
+      if (!CODE_RE.test(input.code) || input.code.length > 64) throw invalid("code", "半角の英数字と . _ - で 64 文字までで入力してください");
+      if ([...this.parts.values()].some((p) => p.code === input.code && p.id !== selfId)) throw err(409, "CONFLICT", `部品コード ${input.code} はすでにあります`);
+    }
+    if (input.name !== undefined && (input.name.trim() === "" || input.name.length > 200)) throw invalid("name", "1〜200 文字で入力してください");
+    if (input.weight_kg !== undefined) {
+      if (!(input.weight_kg > 0)) throw invalid("weight_kg", "0 より大きい値を入力してください");
+      if (input.weight_kg > this.plant.pour_capacity_kg) throw invalid("weight_kg", `湯入れ1回の量(${this.plant.pour_capacity_kg}kg)以下で入力してください`);
+    }
+  }
+
+  private activePart(id: number): PartRec {
+    const p = this.parts.get(id);
+    if (!p) throw invalid("part_id", "その部品はありません");
+    if (!p.is_active) throw invalid("part_id", "その部品は無効になっています");
+    return p;
   }
 
   // ---- Api ----
@@ -599,6 +755,201 @@ export class MockApi implements Api {
   async getHealth(): Promise<Health> {
     await this.wait();
     return { status: "ok", app_version: "mock", engine_version: "mock", schema_version: "0004", api_version: "0.3.0" };
+  }
+
+  // F1 部品
+  async listParts(opts: { q?: string; includeInactive?: boolean; limit?: number; offset?: number } = {}): Promise<Page<Part>> {
+    await this.wait();
+    const limit = opts.limit ?? 50;
+    const offset = opts.offset ?? 0;
+    const q = (opts.q ?? "").toLowerCase();
+    const items = [...this.parts.values()]
+      .filter((p) => (opts.includeInactive || p.is_active) && (!q || p.code.toLowerCase().includes(q) || p.name.toLowerCase().includes(q)))
+      .sort((a, b) => (a.code < b.code ? -1 : a.code > b.code ? 1 : 0))
+      .map((p) => this.partView(p));
+    return { items: items.slice(offset, offset + limit), total: items.length, limit, offset };
+  }
+
+  async createPart(input: PartInput): Promise<Part> {
+    await this.wait();
+    this.checkPartFields(input, null);
+    const id = Math.max(0, ...this.parts.keys()) + 1;
+    const now = this.now();
+    const rec: PartRec = { id, code: input.code, name: input.name, weight_g: Math.round(input.weight_kg * 1000), is_active: true, note: input.note ?? null, created_at: now, updated_at: now };
+    this.parts.set(id, rec);
+    return this.partView(rec);
+  }
+
+  async updatePart(partId: number, patch: PartPatch): Promise<Part> {
+    await this.wait();
+    const p = this.partRec(partId);
+    if (Object.keys(patch).length === 0) throw invalid("body", "変える項目を 1 つ以上指定してください");
+    this.checkPartFields(patch, partId);
+    if (patch.code !== undefined) p.code = patch.code;
+    if (patch.name !== undefined) p.name = patch.name;
+    if (patch.weight_kg !== undefined) p.weight_g = Math.round(patch.weight_kg * 1000);
+    if (patch.is_active !== undefined) p.is_active = patch.is_active;
+    if (patch.note !== undefined) p.note = patch.note;
+    p.updated_at = this.now();
+    for (const o of this.orders.values()) {
+      if (o.part_id !== partId) continue;
+      o.part_code = p.code;
+      o.part_name = p.name;
+      o.weight_g = p.weight_g;
+    }
+    return this.partView(p);
+  }
+
+  async deletePart(partId: number): Promise<void> {
+    await this.wait();
+    const p = this.partRec(partId);
+    if ([...this.orders.values()].some((o) => o.part_id === partId)) p.is_active = false;
+    else this.parts.delete(partId);
+  }
+
+  // F1 受注
+  async listOrders(opts: OrderQuery & { limit?: number; offset?: number } = {}): Promise<Page<Order>> {
+    await this.wait();
+    const limit = opts.limit ?? 50;
+    const offset = opts.offset ?? 0;
+    const items = [...this.orders.values()]
+      .filter((o) => !o.deleted)
+      .filter((o) => !opts.status || o.status === opts.status)
+      .filter((o) => !opts.due_from || o.due_date >= opts.due_from)
+      .filter((o) => !opts.due_to || o.due_date <= opts.due_to)
+      .sort((a, b) => (a.due_date === b.due_date ? (a.code < b.code ? -1 : 1) : a.due_date < b.due_date ? -1 : 1))
+      .map((o) => this.orderView(o));
+    return { items: items.slice(offset, offset + limit), total: items.length, limit, offset };
+  }
+
+  async createOrder(input: OrderInput): Promise<Order> {
+    await this.wait();
+    if (!CODE_RE.test(input.code) || input.code.length > 64) throw invalid("code", "半角の英数字と . _ - で 64 文字までで入力してください");
+    if (!Number.isInteger(input.quantity) || input.quantity < 1) throw invalid("quantity", "1 以上の整数で入力してください");
+    const p = this.activePart(input.part_id);
+    if ([...this.orders.values()].some((o) => !o.deleted && o.code === input.code)) throw err(409, "CONFLICT", `受注コード ${input.code} はすでにあります`);
+    const id = Math.max(0, ...this.orders.keys()) + 1;
+    const now = this.now();
+    const rec: OrderRec = {
+      id,
+      code: input.code,
+      part_id: p.id,
+      part_code: p.code,
+      part_name: p.name,
+      weight_g: p.weight_g,
+      quantity: input.quantity,
+      due_date: input.due_date,
+      status: "open",
+      note: input.note ?? null,
+      created_at: now,
+      updated_at: now,
+      deleted: false,
+    };
+    this.orders.set(id, rec);
+    return this.orderView(rec);
+  }
+
+  async updateOrder(orderId: number, patch: OrderPatch): Promise<Order> {
+    await this.wait();
+    const o = this.orderRec(orderId);
+    if (Object.keys(patch).length === 0) throw invalid("body", "変える項目を 1 つ以上指定してください");
+    if (patch.part_id !== undefined) {
+      const p = this.activePart(patch.part_id);
+      o.part_id = p.id;
+      o.part_code = p.code;
+      o.part_name = p.name;
+      o.weight_g = p.weight_g;
+    }
+    if (patch.quantity !== undefined) {
+      if (!Number.isInteger(patch.quantity) || patch.quantity < 1) throw invalid("quantity", "1 以上の整数で入力してください");
+      o.quantity = patch.quantity;
+    }
+    if (patch.due_date !== undefined) o.due_date = patch.due_date;
+    if (patch.status !== undefined) o.status = patch.status;
+    if (patch.note !== undefined) o.note = patch.note;
+    o.updated_at = this.now();
+    return this.orderView(o);
+  }
+
+  async deleteOrder(orderId: number): Promise<void> {
+    await this.wait();
+    this.orderRec(orderId).deleted = true;
+  }
+
+  // 湯入れ条件・F9 単価
+  async getPlantSettings(): Promise<PlantSettings> {
+    await this.wait();
+    return { ...this.plant, min_fill_kg: this.minFillKg() };
+  }
+
+  async updatePlantSettings(input: PlantSettingsInput): Promise<PlantSettings> {
+    await this.wait();
+    if (!(input.pour_capacity_kg > 0)) throw invalid("pour_capacity_kg", "0 より大きい値を入力してください");
+    if (input.remainder_tolerance_rate < 0 || input.remainder_tolerance_rate > 0.5) throw invalid("remainder_tolerance_rate", "0〜0.5 で入力してください");
+    const heavy = [...this.parts.values()].filter((p) => p.is_active && p.weight_g > input.pour_capacity_kg * 1000).map((p) => p.code).sort().slice(0, 5);
+    if (heavy.length > 0) throw invalid("pour_capacity_kg", `湯入れ1回の量より重い部品があります(${heavy.join("、")})。先に部品を直してください`);
+    this.plant = {
+      pour_capacity_kg: input.pour_capacity_kg,
+      remainder_tolerance_rate: input.remainder_tolerance_rate,
+      default_pours_per_day: input.default_pours_per_day,
+      fixed_working_days: input.fixed_working_days ?? this.plant.fixed_working_days,
+      updated_at: this.now(),
+    };
+    return { ...this.plant, min_fill_kg: this.minFillKg() };
+  }
+
+  async getPricing(): Promise<{ current: Pricing; history: Pricing[] }> {
+    await this.wait();
+    return { current: clone(this.pricing[0] as Pricing), history: clone(this.pricing.slice(0, 50)) };
+  }
+
+  async updatePricing(input: PricingInput): Promise<Pricing> {
+    await this.wait();
+    if (input.unit_price_yen_per_kg !== null && input.unit_price_yen_per_kg < 0) throw invalid("unit_price_yen_per_kg", "0 以上で入力してください");
+    if (input.remelt_loss_rate !== null && (input.remelt_loss_rate < 0 || input.remelt_loss_rate > 1)) throw invalid("remelt_loss_rate", "0〜1 で入力してください");
+    const rec: Pricing = { unit_price_yen_per_kg: input.unit_price_yen_per_kg, remelt_loss_rate: input.remelt_loss_rate, note: input.note ?? null, created_at: this.now() };
+    this.pricing.unshift(rec);
+    return clone(rec);
+  }
+
+  // F2 計画の作成
+  async createPlan(input: PlanCreateInput): Promise<Plan> {
+    await this.wait();
+    if (input.period_to < input.period_from) throw invalid("period_to", "period_from 以降の日付を指定してください");
+    const span = Math.round((Date.parse(`${input.period_to}T00:00:00Z`) - Date.parse(`${input.period_from}T00:00:00Z`)) / 86_400_000) + 1;
+    if (span > 93) throw invalid("period_to", "計画期間は 93 日以内で指定してください");
+    let targets: OrderRec[];
+    if (input.order_ids === null || input.order_ids === undefined) {
+      targets = [...this.orders.values()].filter((o) => !o.deleted && o.status === "open");
+    } else {
+      targets = input.order_ids.map((id) => {
+        const o = this.orders.get(id);
+        if (!o || o.deleted) throw invalid("order_ids", `受注 ${id} はありません`);
+        return o;
+      });
+    }
+    if (targets.length === 0) throw invalid("order_ids", "計画の対象の受注がありません");
+    let anyDay = false;
+    for (let d = input.period_from; d <= input.period_to && !anyDay; d = addDays(d, 1)) anyDay = this.isAvailable(d);
+    if (!anyDay) throw invalid("period_to", "期間内に湯入れできる日がありません。カレンダーを確かめてください");
+    const quantities = new Map(targets.map((o) => [o.id, o.quantity]));
+    const settings = this.settingsSnapshot();
+    const { lots, unassigned } = this.pack(quantities, [], input.period_from, input.period_to, settings);
+    const ps: PlanState = {
+      id: Math.max(0, ...this.plans.map((p) => p.id)) + 1,
+      settings,
+      created_at: this.now(),
+      period_from: input.period_from,
+      period_to: input.period_to,
+      base_plan_id: null,
+      fixed_until: null,
+      quantities,
+      versions: [{ lots, unassigned }],
+      adjustments: [],
+      confirmedAt: null,
+    };
+    this.plans.push(ps);
+    return this.latest(ps);
   }
 
   async getCalendar(from: string, to: string, planId?: number): Promise<{ days: CalendarDay[] }> {
