@@ -90,6 +90,14 @@ export function describeAdjustment(input: AdjustmentInput, orderCode?: (id: numb
       return `湯入れ ${input.lock_pour?.lot_no ?? "?"} に鍵をかける`;
     case "unlock_pour":
       return `湯入れ ${input.unlock_pour?.lot_no ?? "?"} の鍵を外す`;
+    case "confirm_items":
+    case "unconfirm_items": {
+      const m = input.kind === "confirm_items" ? input.confirm_items : input.unconfirm_items;
+      const verb = input.kind === "confirm_items" ? "確定する" : "確定を外す";
+      if (!m) return `部品を${verb}`;
+      const code = orderCode ? orderCode(m.order_id) : `受注 ${m.order_id}`;
+      return m.lot_no ? `湯入れ ${m.lot_no} の ${code} の部品を${verb}` : `受注 ${code} の部品をすべて${verb}`;
+    }
   }
 }
 
@@ -109,6 +117,11 @@ export function affectedLots(input: AdjustmentInput): string[] {
       return input.lock_pour ? [input.lock_pour.lot_no] : [];
     case "unlock_pour":
       return input.unlock_pour ? [input.unlock_pour.lot_no] : [];
+    case "confirm_items":
+    case "unconfirm_items": {
+      const m = input.kind === "confirm_items" ? input.confirm_items : input.unconfirm_items;
+      return m?.lot_no ? [m.lot_no] : [];
+    }
     case "revert":
       return [];
   }

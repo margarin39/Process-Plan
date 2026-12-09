@@ -65,6 +65,26 @@ class PlanState:
                 locks = self.locked(a["detail"]["to_version"])
         return locks & {s["lot"]["lot_id"] for s in self.result(v)["schedule"]}
 
+    def confirmed(self, version: int | None = None) -> set[tuple[str, str]]:
+        """その版で確定した部品 {(lot_no, エンジンの order_id)}(受注・部品ごとの確定、0005)。版 0 の確定(再計算で引き継いだもの)から、
+        手直しの履歴(confirm_items / unconfirm_items / revert)をたどって決める。計画全体の確定(plan_confirmations)とは別。"""
+        v = self.version if version is None else version
+        items = {(c["lot_no"], c["order_id"]) for c in (self.run.get("confirmed_items") or [])}
+        for a in self.adjustments:
+            if a["version"] > v:
+                break
+            if a["kind"] == "confirm_items":
+                items |= {(x["lot_no"], x["order_id"]) for x in a["detail"]["items"]}
+            elif a["kind"] == "unconfirm_items":
+                items -= {(x["lot_no"], x["order_id"]) for x in a["detail"]["items"]}
+            elif a["kind"] == "revert":
+                items = self.confirmed(a["detail"]["to_version"])
+        return items & present_items(self.result(v))
+
+
+def present_items(result: dict) -> set[tuple[str, str]]:
+    return {(s["lot"]["lot_id"], it["order_id"]) for s in result["schedule"] for it in s["lot"]["items"]}
+
 
 def load_state(conn, plan_id: int, *, lock: bool = False) -> PlanState:
     run = conn.execute("SELECT * FROM plan_runs WHERE id = %s" + (" FOR UPDATE" if lock else ""), (plan_id,)).fetchone()
@@ -138,6 +158,7 @@ VIOLATION_MESSAGES = {
     "QUANTITY_MISMATCH": "受注 {order} の個数が受注数量と合いません",
     "UNKNOWN_ORDER": "受注 {order} は計画の受注にありません",
     "FIXED_POUR_CHANGED": "固定した湯入れ {lot}({date} の {idx} 回目)が動いたか、中身が変わっています",
+    "FIXED_ITEM_CHANGED": "確定した部品(受注 {order})が、湯入れ {lot}({date} の {idx} 回目)から動いたか、個数が変わっています",
 }
 
 
@@ -152,11 +173,14 @@ def violation_message(v: dict) -> str:
 
 
 def plan_view(ps: PlanState, result: dict | None = None, version: int | None = None, *,
-              locked: set[str] | None = None, horizon_until: date | None = None) -> dict:
+              locked: set[str] | None = None, confirmed: set[tuple[str, str]] | None = None,
+              horizon_until: date | None = None) -> dict:
     """horizon_until: 今日を基準に再計算したら直近として固定する最後の日(replan_horizon_until の元)。"""
     run = ps.run
     result = result if result is not None else ps.result()
     locked = ps.locked() if locked is None else locked
+    confirmed = ps.confirmed() if confirmed is None else confirmed
+    confirmed_qty: dict[str, int] = {}
     initial_locks = set(run.get("locked_lot_nos") or [])
     req = run["engine_request"]
     m = Masters(run)
@@ -164,12 +188,16 @@ def plan_view(ps: PlanState, result: dict | None = None, version: int | None = N
     for s in result["schedule"]:
         late = {li["order_id"]: li["late_days"] for li in s["late_items"]}
         items = []
+        lot_no = s["lot"]["lot_id"]
         for it in s["lot"]["items"]:
             o = m.order(it["order_id"])
+            is_confirmed = (lot_no, it["order_id"]) in confirmed
+            if is_confirmed:
+                confirmed_qty[it["order_id"]] = confirmed_qty.get(it["order_id"], 0) + it["quantity"]
             items.append({**{k: o[k] for k in ("order_id", "order_code", "part_code", "part_name")},
                           "quantity": it["quantity"], "weight_kg": g_to_kg(it["weight_g"]),
-                          "due_date": o["due_date"], "late_days": late.get(it["order_id"], 0)})
-        lot_no = s["lot"]["lot_id"]
+                          "due_date": o["due_date"], "late_days": late.get(it["order_id"], 0),
+                          "confirmed": is_confirmed})
         fixed = bool(s.get("fixed", False))
         pours.append({"date": s["date"], "pour_index": s["pour_index"], "lot_no": lot_no,
                       "total_kg": g_to_kg(s["lot"]["total_g"]), "remainder_kg": g_to_kg(s["lot"]["remainder_g"]),
@@ -188,7 +216,7 @@ def plan_view(ps: PlanState, result: dict | None = None, version: int | None = N
         orders.append({"order_id": info["order_id"], "order_code": info["order_code"], "due_date": o["due_date"],
                        "quantity": o["quantity"], "scheduled_quantity": o["scheduled_quantity"],
                        "unassigned_quantity": o["unassigned_quantity"], "completion_date": o["completion_date"],
-                       "late_days": o["late_days"]})
+                       "late_days": o["late_days"], "confirmed_quantity": confirmed_qty.get(o["order_id"], 0)})
     d = result["difference"]
     cons = req["constraints"]
     if horizon_until is not None and not (run["period_from"] <= horizon_until):
@@ -213,6 +241,7 @@ def plan_view(ps: PlanState, result: dict | None = None, version: int | None = N
                        "remelt_amount_yen": d["remelt_amount_yen"], "loss_amount_yen": d["loss_amount_yen"]},
         "violations": [violation_view(v, m) for v in result.get("violations", [])],
         "confirmed_at": ps.confirmation["confirmed_at"] if ps.confirmation else None,
+        "confirmed_item_count": len(confirmed),
         "base_plan_id": run.get("base_plan_run_id"),
         "fixed_until": run.get("fixed_until"),
         "replan_horizon_until": horizon_until,
@@ -224,7 +253,8 @@ def summary_view(ps: PlanState) -> dict:
     return {"id": ps.run["id"], "created_at": ps.run["created_at"], "period_from": ps.run["period_from"],
             "period_to": ps.run["period_to"], "state": ps.state, "pour_count": e["pour_count"],
             "unassigned_kg": g_to_kg(e["unassigned_g"]), "late_order_count": e["late_order_count"],
-            "remainder_rate": e["remainder_rate"], "adjustment_count": len(ps.adjustments)}
+            "remainder_rate": e["remainder_rate"], "adjustment_count": len(ps.adjustments),
+            "confirmed_item_count": len(ps.confirmed())}
 
 
 # ===== 計画の作成 =====
@@ -338,14 +368,14 @@ def _run_and_record(db, engine: Engine, request: dict, snapshot: dict, plant: di
             row = conn.execute(
                 "INSERT INTO plan_runs (request_id, period_from, period_to, status, app_version, engine_version, "
                 "contract_version, plant_settings_id, pricing_settings_id, engine_request, calendar_snapshot, "
-                "engine_response, elapsed_ms, note, base_plan_run_id, as_of, fixed_until, locked_lot_nos) "
-                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
+                "engine_response, elapsed_ms, note, base_plan_run_id, as_of, fixed_until, locked_lot_nos, confirmed_items) "
+                "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
                 (request_id, inp["start"], inp["end"], "succeeded" if ok else "failed", __version__,
                  (run.output or {}).get("engine", {}).get("version") if ok else engine.version(),
                  ENGINE_CONTRACT_VERSION, plant["id"], pricing["id"], Jsonb(request), Jsonb(snapshot),
                  Jsonb(run.output if ok else run.failure_response()), run.elapsed_ms, inp["note"],
                  replan.get("base_plan_id"), replan.get("as_of"), replan.get("fixed_until"),
-                 sorted(replan.get("locked", [])))).fetchone()
+                 sorted(replan.get("locked", [])), Jsonb(replan.get("confirmed", [])))).fetchone()
     except psycopg.Error:
         raise ApiError(500, "RECORDING_FAILED", "計画の記録に失敗したため、計画を出せませんでした。もう一度試してください") from None
     if not ok:
@@ -409,7 +439,9 @@ def parse_replan(body) -> dict:
 def replan(db, engine: Engine, cfg, plan_id: int, body) -> dict:
     """急な注文が入ったときの再計算。元の計画(下書き・確定済みのどちらでも)の湯入れのうち、
     as_of から直近 N 稼働日にあるものと鍵の付いたものを固定し、残りを今の受注(status=open)で組み直す。
-    as_of より前の元の湯入れは、元の計画が確定済みなら「済み」として受注数量から引く(下書きなら引かない)。
+    受注・部品ごとに確定した部品(0005)は、まるごと固定しない湯入れでも日・回・個数を変えずに残し、
+    その湯入れの残りの重さをエンジンが他の受注で埋め直す(エンジン契約 0.4.0 の refill)。
+    as_of より前の元の湯入れは、元の計画が確定済みなら「済み」として受注数量から引く(下書きなら、確定した部品だけ引く)。
     新しい計画(下書き、版 0)を記録して返す。元の計画は変えない。"""
     p = parse_replan(body)
     request_id = new_request_id()
@@ -425,12 +457,13 @@ def replan(db, engine: Engine, cfg, plan_id: int, body) -> dict:
             raise invalid("period_to", f"計画の期間は {MAX_PERIOD_DAYS} 日以内で指定してください")
         result = base.result()
         locks = base.locked()
+        confirmed = base.confirmed()
         base_replan = base.run["calendar_snapshot"].get("replan") or {}
         poured: dict[str, int] = dict(base_replan.get("poured") or {})
-        if base.confirmation:
-            for s in result["schedule"]:
-                if s["date"] < as_of.isoformat():
-                    for it in s["lot"]["items"]:
+        for s in result["schedule"]:
+            if s["date"] < as_of.isoformat():
+                for it in s["lot"]["items"]:
+                    if base.confirmation or (s["lot"]["lot_id"], it["order_id"]) in confirmed:
                         poured[it["order_id"]] = poured.get(it["order_id"], 0) + it["quantity"]
         until = horizon_end(conn, as_of, n, plant["default_pours_per_day"])
         fixed = [s for s in result["schedule"] if s["date"] >= as_of.isoformat() and (
@@ -438,9 +471,30 @@ def replan(db, engine: Engine, cfg, plan_id: int, body) -> dict:
         late = [s["lot"]["lot_id"] for s in fixed if s["date"] > end.isoformat()]
         if late:
             raise invalid("period_to", f"鍵の付いた湯入れ({'、'.join(late)})が期間の外にあります。期間を延ばすか鍵を外してください")
-        fixed_pours = [{"date": s["date"], "pour_index": s["pour_index"], "lot_id": s["lot"]["lot_id"],
-                        "items": [{"order_id": it["order_id"], "quantity": it["quantity"]} for it in s["lot"]["items"]]}
-                       for s in fixed]
+        fixed_lots = {s["lot"]["lot_id"] for s in fixed}
+        # 確定した部品がある、まるごと固定しない湯入れ: 確定した部品だけを渡し、残りはエンジンが埋め直す(refill)
+        refill = [s for s in result["schedule"] if s["date"] >= as_of.isoformat() and s["lot"]["lot_id"] not in fixed_lots
+                  and any((s["lot"]["lot_id"], it["order_id"]) in confirmed for it in s["lot"]["items"])]
+        late = [s["lot"]["lot_id"] for s in refill if s["date"] > end.isoformat()]
+        if late:
+            raise invalid("period_to", f"確定した部品のある湯入れ({'、'.join(late)})が期間の外にあります。"
+                                       "期間を延ばすか確定を外してください")
+        fixed_pours = []
+        for s in result["schedule"]:
+            lot = s["lot"]["lot_id"]
+            if lot in fixed_lots:
+                items = s["lot"]["items"]
+            elif s in refill:
+                items = [it for it in s["lot"]["items"] if (lot, it["order_id"]) in confirmed]
+            else:
+                continue
+            fp = {"date": s["date"], "pour_index": s["pour_index"], "lot_id": lot,
+                  "items": [{"order_id": it["order_id"], "quantity": it["quantity"]} for it in items]}
+            if lot not in fixed_lots:
+                fp["refill"] = True
+            fixed_pours.append(fp)
+        carried = sorted((fp["lot_id"], it["order_id"]) for fp in fixed_pours for it in fp["items"]
+                         if (fp["lot_id"], it["order_id"]) in confirmed)
         need: dict[str, int] = {}
         for fp in fixed_pours:
             for it in fp["items"]:
@@ -455,7 +509,8 @@ def replan(db, engine: Engine, cfg, plan_id: int, body) -> dict:
         snapshot["replan"] = {"base_plan_id": plan_id, "as_of": as_of.isoformat(), "horizon_working_days": n,
                               "poured": {k: v for k, v in sorted(poured.items()) if v}}
     replan_info = {"base_plan_id": plan_id, "as_of": as_of, "fixed_until": until,
-                   "locked": [fp["lot_id"] for fp in fixed_pours if fp["lot_id"] in locks]}
+                   "locked": [fp["lot_id"] for fp in fixed_pours if fp["lot_id"] in locks],
+                   "confirmed": [{"lot_no": lot, "order_id": oid} for lot, oid in carried]}
     return _run_and_record(db, engine, request, snapshot, plant, pricing, inp, replan_info)
 
 
@@ -470,8 +525,15 @@ def list_adjustments(conn, plan_id: int) -> dict:
     return {"items": [adjustment_view(a) for a in ps.adjustments]}
 
 
-def _adjusted_result(ps: PlanState, engine: Engine, inp: dict) -> tuple[dict, set[str]]:
-    """手直しを当て、エンジンの evaluate で検証・再評価した PlanResult と、手直し後の鍵の一覧を返す。"""
+class Adjusted:
+    """手直しを当てた結果: PlanResult、手直し後の鍵と確定した部品、記録の detail に足すもの。"""
+
+    def __init__(self, result: dict, locks: set[str], confirmed: set[tuple[str, str]], extra: dict | None = None):
+        self.result, self.locks, self.confirmed, self.extra = result, locks, confirmed, extra or {}
+
+
+def _adjusted_result(ps: PlanState, engine: Engine, inp: dict) -> Adjusted:
+    """手直しを当て、エンジンの evaluate で検証・再評価した結果を返す。"""
     if ps.confirmation:
         raise conflict("確定した計画は手直しできません。新しい計画を作ってください")
     if inp["base_version"] is not None and inp["base_version"] != ps.version:
@@ -482,19 +544,31 @@ def _adjusted_result(ps: PlanState, engine: Engine, inp: dict) -> tuple[dict, se
         if to >= ps.version:
             raise ApiError(422, "VALIDATION_ERROR", "戻す先には今より前の版を指定してください",
                            fields=[{"field": "revert.to_version", "message": f"0〜{max(ps.version - 1, 0)} で指定してください"}])
-        return ps.result(to), ps.locked(to)   # その版の結果そのもの(同じ入力からは同じ結果: 決定性)
+        # その版の結果そのもの(同じ入力からは同じ結果: 決定性)
+        return Adjusted(ps.result(to), ps.locked(to), ps.confirmed(to))
+    current, locks, confirmed = ps.result(), ps.locked(), ps.confirmed()
     if kind in adjust.LOCK_KINDS:
         lot = detail["lot_no"]
-        current, locks = ps.result(), ps.locked()
         if lot not in {s["lot"]["lot_id"] for s in current["schedule"]}:
             raise ApiError(422, "VALIDATION_ERROR", f"湯入れ {lot} はこの計画にありません",
                            fields=[{"field": f"{kind}.lot_no", "message": f"湯入れ {lot} はこの計画にありません"}])
         if (kind == "lock_pour") == (lot in locks):
             msg = "すでに鍵が付いています" if kind == "lock_pour" else "鍵は付いていません"
             raise ApiError(422, "VALIDATION_ERROR", msg, fields=[{"field": f"{kind}.lot_no", "message": msg}])
-        return current, (locks | {lot}) if kind == "lock_pour" else (locks - {lot})   # 湯入れは変えない
+        return Adjusted(current, (locks | {lot}) if kind == "lock_pour" else (locks - {lot}), confirmed)  # 湯入れは変えない
     m = Masters(ps.run)
-    current = ps.result()
+    if kind in adjust.CONFIRM_KINDS:
+        targets = adjust.confirm_targets(current, detail, m.engine_ids(), kind)
+        if kind == "confirm_items":
+            if set(targets) <= confirmed:
+                raise adjust.bad(f"{kind}.order_id", "すでに確定しています")
+            after = confirmed | set(targets)
+        else:
+            if not set(targets) & confirmed:
+                raise adjust.bad(f"{kind}.order_id", "確定していません")
+            after = confirmed - set(targets)
+        return Adjusted(current, locks, after, {"items": [{"lot_no": lot, "order_id": oid} for lot, oid in targets]})
+    adjust.check_confirmed(current, kind, detail, m.engine_ids(), confirmed)
     schedule = adjust.apply(adjust.schedule_from_result(current), kind, detail,
                             order_ids=m.engine_ids(), new_version=ps.version + 1,
                             unassigned={o["order_id"]: o["unassigned_quantity"] for o in current["orders"]})
@@ -504,7 +578,8 @@ def _adjusted_result(ps: PlanState, engine: Engine, inp: dict) -> tuple[dict, se
         if run.exit_code == 0:
             raise ApiError(500, "ENGINE_FAILED", "計算エンジンの出力を読めませんでした")
         raise run.to_api_error()
-    return run.output, ps.locked() & {s["lot"]["lot_id"] for s in run.output["schedule"]}
+    out = run.output
+    return Adjusted(out, locks & {s["lot"]["lot_id"] for s in out["schedule"]}, confirmed & present_items(out))
 
 
 def preview_adjustment(db, engine: Engine, plan_id: int, body) -> dict:
@@ -512,8 +587,8 @@ def preview_adjustment(db, engine: Engine, plan_id: int, body) -> dict:
     with db.tx() as conn:
         ps = load_state(conn, plan_id)
         hz = horizon_until(conn)
-    result, locks = _adjusted_result(ps, engine, inp)
-    return plan_view(ps, result, locked=locks, horizon_until=hz)
+    a = _adjusted_result(ps, engine, inp)
+    return plan_view(ps, a.result, locked=a.locks, confirmed=a.confirmed, horizon_until=hz)
 
 
 def create_adjustment(db, engine: Engine, plan_id: int, body) -> dict:
@@ -521,9 +596,11 @@ def create_adjustment(db, engine: Engine, plan_id: int, body) -> dict:
     try:
         with db.tx() as conn:
             ps = load_state(conn, plan_id, lock=True)
-            result, _ = _adjusted_result(ps, engine, inp)
+            adj = _adjusted_result(ps, engine, inp)
+            result = adj.result
             new_version = ps.version + 1
             detail = {k: v for k, v in inp["detail"].items()}
+            detail.update(adj.extra)
             if inp["base_version"] is not None:
                 detail["base_version"] = inp["base_version"]
             a = conn.execute(

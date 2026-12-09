@@ -11,8 +11,9 @@ import copy
 from .errors import ApiError
 from .validation import Validator
 
-KINDS = ("move_item", "move_pour", "swap_pours", "revert", "lock_pour", "unlock_pour")
+KINDS = ("move_item", "move_pour", "swap_pours", "revert", "lock_pour", "unlock_pour", "confirm_items", "unconfirm_items")
 LOCK_KINDS = ("lock_pour", "unlock_pour")
+CONFIRM_KINDS = ("confirm_items", "unconfirm_items")
 MAX_POUR_INDEX = 10
 
 
@@ -28,7 +29,8 @@ def parse_input(body) -> tuple[dict, list[dict]]:
     v = Validator(body, required=["kind", "reason"], allowed=["kind", "base_version", "reason", *KINDS])
     kind = v.string("kind")
     if kind is not None and kind not in KINDS:
-        v.add("kind", "move_item / move_pour / swap_pours / revert / lock_pour / unlock_pour のどれかを指定してください")
+        v.add("kind", "move_item / move_pour / swap_pours / revert / lock_pour / unlock_pour / confirm_items / "
+                      "unconfirm_items のどれかを指定してください")
     base_version = v.integer("base_version", minimum=0)
     v.string("reason", min_len=0, max_len=2000, nullable=True)
     for k in KINDS:
@@ -75,12 +77,57 @@ def parse_input(body) -> tuple[dict, list[dict]]:
         s = v.sub(kind, required=["lot_no"], allowed=["lot_no"])
         if s:
             detail = {"lot_no": s.string("lot_no", max_len=64)}
+    elif kind in CONFIRM_KINDS:
+        # 受注・部品ごとの確定(アプリ API 0.4.0): lot_no を省けば受注ごと(その受注の、計画に入っている部品すべて)、
+        # lot_no を指定すればその湯入れの部品だけ。湯入れの中身と日は変えない
+        s = v.sub(kind, required=["order_id"], allowed=["order_id", "lot_no"])
+        if s:
+            detail = {"order_id": s.integer("order_id"), "lot_no": s.string("lot_no", max_len=64, nullable=True)}
     v.done()
     return {"kind": kind, "base_version": base_version, "reason": body.get("reason"), "detail": detail}
 
 
 def _bad(field: str, message: str) -> ApiError:
     return ApiError(422, "VALIDATION_ERROR", message, fields=[{"field": field, "message": message}])
+
+
+bad = _bad
+
+
+def confirm_targets(result: dict, detail: dict, order_ids: dict[int, str], kind: str) -> list[tuple[str, str]]:
+    """確定(を外す)対象の部品 [(lot_no, エンジンの order_id)](枠の順)。"""
+    eid = order_ids.get(detail["order_id"])
+    lot_no = detail.get("lot_no")
+    if lot_no is not None and lot_no not in {s["lot"]["lot_id"] for s in result["schedule"]}:
+        raise _bad(f"{kind}.lot_no", f"湯入れ {lot_no} はこの計画にありません")
+    out = [(s["lot"]["lot_id"], eid) for s in result["schedule"]
+           if (lot_no is None or s["lot"]["lot_id"] == lot_no) and any(it["order_id"] == eid for it in s["lot"]["items"])]
+    if not out:
+        msg = f"湯入れ {lot_no} にその受注の部品はありません" if lot_no else "その受注の部品は計画に入っていません"
+        raise _bad(f"{kind}.order_id", msg)
+    return out
+
+
+def check_confirmed(result: dict, kind: str, detail: dict, order_ids: dict[int, str],
+                    confirmed: set[tuple[str, str]]) -> None:
+    """確定した部品を動かす手直しを 422 にする(確定を外してから動かす)。確定した部品のある湯入れは、
+    ほかの部品を出し入れできるが、湯入れごと動かしたり、確定した部品と同じ受注を足したりはできない。"""
+    msg_pour = "確定した部品のある湯入れ {lot} は動かせません。先に確定を外してください"
+    if kind == "move_pour":
+        lots = [(detail["lot_no"], "move_pour.lot_no")]
+    elif kind == "swap_pours":
+        lots = [(detail["lot_no_a"], "swap_pours.lot_no_a"), (detail["lot_no_b"], "swap_pours.lot_no_b")]
+    elif kind == "move_item":
+        eid = order_ids.get(detail["order_id"])
+        for lot, field in ((detail["from_lot_no"], "move_item.from_lot_no"), (detail["to_lot_no"], "move_item.to_lot_no")):
+            if lot is not None and (lot, eid) in confirmed:
+                raise _bad(field, f"湯入れ {lot} のこの部品は確定しています。先に確定を外してください")
+        return
+    else:
+        return
+    for lot, field in lots:
+        if any(c[0] == lot for c in confirmed):
+            raise _bad(field, msg_pour.format(lot=lot))
 
 
 def _find(schedule: list[dict], lot_no: str, field: str) -> dict:

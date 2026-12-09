@@ -222,6 +222,13 @@ export class CalendarApp {
             `計画 #${plan.base_plan_id} から再計算${plan.fixed_until ? `・${shortDateLabel(plan.fixed_until)} までと 🔒 を固定` : "・🔒 を固定"}`,
           ),
         h("span", { class: cls("state", plan.state) }, stateLabel),
+        plan.state === "draft" &&
+          plan.confirmed_item_count > 0 &&
+          h(
+            "span",
+            { class: "state partial", title: "受注・部品ごとに確定した部品の数です。再計算でも日と個数を変えずに残します" },
+            `✔ 確定した部品 ${plan.confirmed_item_count}`,
+          ),
         h("span", { class: "version" }, `版 ${plan.version}`),
       ),
       h(
@@ -376,7 +383,7 @@ export class CalendarApp {
         h("span", { class: "lg lg-late" }, "遅れを含む"),
         h("span", { class: "lg lg-warn" }, "⚠ 範囲外など"),
         h("span", { class: "lg lg-off" }, "休み・ブロック"),
-        h("span", { class: "lg-text" }, "🔒 鍵付き・📌 固定"),
+        h("span", { class: "lg-text" }, "🔒 鍵付き・📌 固定・✔ 確定した部品"),
       ),
       h("span", { class: "hint" }, this.editable ? "湯入れや部品をドラッグして手直しできます" : ""),
     );
@@ -458,6 +465,7 @@ export class CalendarApp {
 
   private renderPour(p: Pour, problems: string[]): HTMLElement {
     const late = lateSummary(p.items);
+    const nConfirmed = p.items.filter((it) => it.confirmed).length;
     const plan = this.plan as Plan;
     const fillPct = Math.min(100, (p.total_kg / plan.settings.pour_capacity_kg) * 100);
     const highlighted = this.highlightOrder !== null && p.items.some((it) => it.order_id === this.highlightOrder);
@@ -468,12 +476,14 @@ export class CalendarApp {
           "pour",
           p.fixed && "fixed",
           p.locked && "locked",
+          nConfirmed > 0 && "has-confirmed",
           late.count > 0 && "late",
           problems.length > 0 && "warn",
           this.selectedLot === p.lot_no && "selected",
           highlighted && "hl",
         ),
-        draggable: this.editable ? "true" : "false",
+        // 確定した部品のある湯入れは日を動かせない(先に確定を外す)
+        draggable: this.editable && nConfirmed === 0 ? "true" : "false",
         tabindex: "0",
         "data-lot": p.lot_no,
         title: problems.join("\n") || `${p.lot_no}: ${kg(p.total_kg, 3)}(余り ${kg(p.remainder_kg, 3)})`,
@@ -497,6 +507,12 @@ export class CalendarApp {
         h("span", { class: "lot" }, p.lot_no),
         p.locked && h("span", { class: "mark-lock", title: "鍵付き: 再計算でもこの湯入れは動かしません" }, "🔒"),
         p.fixed && !p.locked && h("span", { class: "mark-fixed", title: "直近の湯入れとして固定して残しました" }, "📌"),
+        nConfirmed > 0 &&
+          h(
+            "span",
+            { class: "mark-confirmed", title: `確定した部品が ${nConfirmed} 件あります。再計算でも日と個数を変えずに残します` },
+            `✔${nConfirmed}`,
+          ),
         h("span", { class: "kg" }, kg(p.total_kg)),
       ),
       h("div", { class: "fill", "aria-hidden": "true" }, h("div", { class: "bar", style: `width:${fillPct.toFixed(1)}%` })),
@@ -513,29 +529,66 @@ export class CalendarApp {
       for (const it of p.items) list.append(this.renderItem(p, it, true));
       el.append(list);
     }
-    this.bindDrag(el, { type: "pour", lot_no: p.lot_no, date: p.date, pour_index: p.pour_index });
+    if (nConfirmed === 0) this.bindDrag(el, { type: "pour", lot_no: p.lot_no, date: p.date, pour_index: p.pour_index });
     this.bindDrop(el, { type: "pour", lot_no: p.lot_no, date: p.date, pour_index: p.pour_index });
     return el;
   }
 
   private renderItem(p: Pour, it: PourItem, compact: boolean): HTMLElement {
+    const plan = this.plan as Plan;
+    const orderItems = plan.pours.flatMap((q) => q.items.filter((x) => x.order_id === it.order_id));
+    const orderAllConfirmed = orderItems.every((x) => x.confirmed);
     const el = h(
       "li",
       {
-        class: cls("item", it.late_days > 0 && "late", this.highlightOrder === it.order_id && "hl"),
-        draggable: this.editable ? "true" : "false",
-        title: `${it.order_code} ${it.part_name} ×${it.quantity}(${kg(it.weight_kg, 3)})納期 ${it.due_date}`,
+        class: cls("item", it.late_days > 0 && "late", it.confirmed && "confirmed", this.highlightOrder === it.order_id && "hl"),
+        draggable: this.editable && !it.confirmed ? "true" : "false",
+        title:
+          `${it.order_code} ${it.part_name} ×${it.quantity}(${kg(it.weight_kg, 3)})納期 ${it.due_date}` +
+          (it.confirmed ? "\n確定済み: 再計算でも日と個数を変えません。動かすときは先に確定を外してください" : ""),
       },
-      h("span", { class: "grip", "aria-hidden": "true" }, "⋮⋮"),
+      h("span", { class: "grip", "aria-hidden": "true" }, it.confirmed ? "✔" : "⋮⋮"),
       h("span", { class: "ocode" }, it.order_code),
       !compact && h("span", { class: "pname" }, it.part_name),
       h("span", { class: "qty" }, `×${it.quantity}`),
       !compact && h("span", { class: "ikg" }, kg(it.weight_kg, 2)),
       !compact && h("span", { class: "due" }, `納期 ${shortDateLabel(it.due_date)}`),
       it.late_days > 0 && h("span", { class: "badge late" }, `${it.late_days}日遅れ`),
+      it.confirmed && h("span", { class: "badge confirmed" }, "確定"),
+      !compact &&
+        plan.state === "draft" &&
+        h(
+          "span",
+          { class: "confirm-btns" },
+          h(
+            "button",
+            {
+              class: cls("confirm-btn", it.confirmed && "on"),
+              disabled: !this.editable,
+              title: it.confirmed
+                ? "この湯入れのこの部品の確定を外します"
+                : "この湯入れのこの部品だけを確定します。再計算でも日と個数を変えず、湯入れの残りを埋め直します",
+              onclick: () => void this.toggleConfirm(it, it.confirmed ? "unconfirm_items" : "confirm_items", p.lot_no),
+            },
+            it.confirmed ? "確定を外す" : "✔ 部品を確定",
+          ),
+          orderItems.length > 1 &&
+            h(
+              "button",
+              {
+                class: "confirm-btn",
+                disabled: !this.editable,
+                title: orderAllConfirmed
+                  ? `受注 ${it.order_code} の、計画に入っている部品すべての確定を外します`
+                  : `受注 ${it.order_code} の、計画に入っている部品(${orderItems.length} か所)をすべて確定します`,
+                onclick: () => void this.toggleConfirm(it, orderAllConfirmed ? "unconfirm_items" : "confirm_items", null),
+              },
+              orderAllConfirmed ? "受注の確定を外す" : `✔ 受注ごと確定(${orderItems.length} か所)`,
+            ),
+        ),
     );
     el.addEventListener("click", (e) => e.stopPropagation());
-    this.bindDrag(el, { type: "item", lot_no: p.lot_no, order_id: it.order_id, quantity: it.quantity });
+    if (!it.confirmed) this.bindDrag(el, { type: "item", lot_no: p.lot_no, order_id: it.order_id, quantity: it.quantity });
     return el;
   }
 
@@ -623,6 +676,14 @@ export class CalendarApp {
         ),
       ),
       problems.length > 0 && h("div", { class: "alert warn" }, ...problems.map((m) => h("div", {}, `⚠ ${m}`))),
+      plan.state === "draft" &&
+        h(
+          "p",
+          { class: "muted small" },
+          p.items.some((it) => it.confirmed)
+            ? "✔ の部品は確定済みです。再計算でも日と個数を変えず、この湯入れの残りの重さを、確定していない部品や新しい注文で埋め直します。"
+            : "部品を確定すると、再計算でもその部品の日と個数を変えません(湯入れの残りは埋め直します)。受注ごとにもまとめて確定できます。",
+        ),
       h(
         "dl",
         { class: "facts" },
@@ -1036,6 +1097,30 @@ export class CalendarApp {
     }
   }
 
+  /** 受注・部品ごとの確定(v0.4.0)。lotNo を渡せばその湯入れの部品だけ、null なら受注ごと */
+  private async toggleConfirm(it: PourItem, kind: "confirm_items" | "unconfirm_items", lotNo: string | null): Promise<void> {
+    if (!this.plan || !this.editable) return;
+    const version = this.plan.version;
+    const on = kind === "confirm_items";
+    this.busy = true;
+    try {
+      await this.api.createAdjustment(this.plan.id, {
+        kind,
+        base_version: version,
+        [kind]: { order_id: it.order_id, lot_no: lotNo },
+        reason: lotNo ? (on ? "部品を確定する" : "部品の確定を外す") : on ? "受注ごと確定する" : "受注の確定を外す",
+      });
+      this.undoStack.push(version);
+      this.busy = false;
+      await this.refreshAll();
+      const what = lotNo ? `${lotNo} の ${it.order_code}` : `受注 ${it.order_code} の部品すべて`;
+      this.toast(on ? `${what}を確定しました` : `${what}の確定を外しました`);
+    } catch (e) {
+      this.busy = false;
+      await this.handleError(e);
+    }
+  }
+
   private openReplanDialog(): void {
     if (!this.plan) return;
     const plan = this.plan;
@@ -1044,6 +1129,7 @@ export class CalendarApp {
     const periodTo = h("input", { type: "date", class: "date-input", value: plan.period_to });
     const note = h("textarea", { rows: "2", placeholder: "例: RUSH01 の急ぎの注文が入ったため", maxlength: "2000" });
     const locked = plan.pours.filter((p) => p.locked).length;
+    const confirmedItems = plan.confirmed_item_count;
     const horizonText = plan.replan_horizon_until
       ? `今日を基準にすると、${shortDateLabel(plan.replan_horizon_until)} までの湯入れが直近として固定されます。`
       : "今日を基準にすると、直近として固定される湯入れはこの計画の期間にありません。";
@@ -1053,15 +1139,17 @@ export class CalendarApp {
       h(
         "p",
         {},
-        "直近の湯入れと 🔒 鍵付きの湯入れはそのまま残し、それ以外を、新しく入った注文も含めて作り直します。結果は新しい計画(下書き)になり、この計画は変わりません。",
+        "直近の湯入れと 🔒 鍵付きの湯入れはそのまま残し、✔ 確定した部品は日と個数を変えずに残して、その湯入れの残りを埋め直します。それ以外は、新しく入った注文も含めて作り直します。結果は新しい計画(下書き)になり、この計画は変わりません。",
       ),
       plan.state === "draft" &&
         h(
           "p",
           { class: "dlg-warn" },
-          "⚠ この計画はまだ下書きです。下書きのまま再計算すると、基準日より前の湯入れを済みとして数えないため、その分も作り直しに入り、遅れが大きく出ます。先に「確定する」でこの計画を確定してから再計算してください。",
+          confirmedItems > 0
+            ? `⚠ この計画は下書きで、確定した部品は ${confirmedItems} 件です。基準日より前の湯入れのうち、確定していない部品は済みとして数えないため、作り直しに入ります。済んだ湯入れがあれば、先に部品や受注を確定するか、計画全体を確定してください。`
+            : "⚠ この計画はまだ下書きです。下書きのまま再計算すると、基準日より前の湯入れを済みとして数えないため、その分も作り直しに入り、遅れが大きく出ます。先に部品・受注ごとに確定するか、「確定する」でこの計画を確定してから再計算してください。",
         ),
-      h("p", { class: "muted" }, `${horizonText} 鍵付きの湯入れは ${locked} 件です。`),
+      h("p", { class: "muted" }, `${horizonText} 鍵付きの湯入れは ${locked} 件、確定した部品は ${confirmedItems} 件です。`),
       h("label", { class: "field" }, "基準日", asOf, h("span", { class: "muted" }, " 空欄なら今日。これより前の湯入れは済みとみなします")),
       h("label", { class: "field" }, "直近として固定する稼働日", horizon, h("span", { class: "muted" }, " 日(空欄なら既定の 2 日)")),
       h("label", { class: "field" }, "期間の終わり", periodTo),

@@ -19,6 +19,8 @@ struct Placement {
     std::string lot_id;
     Lot lot;
     bool fixed = false;  // fixed_pours から来た湯入れ(動かしていない)
+    bool given_id = false;              // lot_id を fixed_pours から受け取った(番号を振り直さない)
+    std::vector<int> fixed_orders;      // 個数を固定した受注(fixed なら全部、refill なら確定した部品)。v0.4.0
 };
 
 // 固定の湯入れを足し、枠の昇順に並べ、lot_id を prefix + 連番(L0001 など)で振り直す

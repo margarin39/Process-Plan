@@ -6,7 +6,7 @@
   "$defs": {
     "contract_version": {
       "description": "エンジン API 契約の版。後方互換のない変更でメジャーを上げる(1.0.0 未満の間はマイナー)。",
-      "const": "0.3.0"
+      "const": "0.4.0"
     },
     "id": {
       "type": "string",
@@ -88,7 +88,7 @@
       }
     },
     "lot": {
-      "description": "湯入れ1回分の部品の組み合わせ。total_g は constraints.min_fill_g 以上 pour_capacity_g 以下(不変条件 1。エンジンが検査する)。",
+      "description": "湯入れ1回分の部品の組み合わせ。total_g は constraints.min_fill_g 以上 pour_capacity_g 以下(不変条件 1。エンジンが検査する)。例外: evaluate で手直しした湯入れと、v0.4.0 の refill を埋めきれなかった湯入れ(どちらも violations に LOT_OUT_OF_RANGE を出す)。",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -286,7 +286,7 @@
       }
     },
     "violation": {
-      "description": "手直しした計画が守っていない約束(evaluate が返す)。UI はカレンダー上で該当の湯入れに印を付ける。",
+      "description": "計画が守っていない約束。evaluate が手直しした計画について返す。plan は v0.4.0 から、確定した部品の湯入れ(fixed_pours[].refill)を埋めきれなかったときだけ LOT_OUT_OF_RANGE を返す。UI はカレンダー上で該当の湯入れに印を付ける。FIXED_ITEM_CHANGED(v0.4.0)は、確定した部品(refill の items)が同じ枠に同じ個数で残っていないこと(order_id を付ける)。",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -302,7 +302,8 @@
             "DUPLICATE_SLOT",
             "QUANTITY_MISMATCH",
             "UNKNOWN_ORDER",
-            "FIXED_POUR_CHANGED"
+            "FIXED_POUR_CHANGED",
+            "FIXED_ITEM_CHANGED"
           ]
         },
         "message": {
@@ -328,7 +329,7 @@
       }
     },
     "fixed_pour": {
-      "description": "再計算で動かさない湯入れ(v0.3.0)。確定済みの計画のうち、直近の固定期間(既定 2 稼働日)にある湯入れと、利用者がカレンダーで鍵をかけた湯入れを、アプリ層が渡す(オーナー確定 2026-12-06)。枠は available_days の中、合計は min_fill_g〜pour_capacity_g。",
+      "description": "再計算で動かさない湯入れ(v0.3.0)。確定済みの計画のうち、直近の固定期間(既定 2 稼働日)にある湯入れと、利用者がカレンダーで鍵をかけた湯入れを、アプリ層が渡す(オーナー確定 2026-12-06)。枠は available_days の中、合計は min_fill_g〜pour_capacity_g。v0.4.0: refill = true のときは、受注・部品ごとに確定した部品だけを渡す(合計は pour_capacity_g 以下であればよい)。",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -348,6 +349,11 @@
         "lot_id": {
           "description": "省略可。あれば結果の schedule[].lot.lot_id にそのまま返す(再計算の前後で湯入れの番号を変えない)。固定の湯入れどうしで一意。ほかの湯入れには、これと重ならない L0001 からの番号を振る。",
           "$ref": "#/$defs/id"
+        },
+        "refill": {
+          "description": "v0.4.0、省略可(既定 false)。true なら items は利用者が受注・部品ごとに確定した部品だけで、エンジンはその個数を変えずに同じ枠に置き、残りの重さを固定されていない受注で埋める(その湯入れで確定した受注は足さない)。埋めた分は結果では固定扱いにしない(schedule[].fixed = false、fixed_order_ids は確定した受注だけ)。下限に届く組み合わせがなければ埋めずに置き、plan の violations に LOT_OUT_OF_RANGE を出す。",
+          "type": "boolean",
+          "default": false
         },
         "items": {
           "type": "array",

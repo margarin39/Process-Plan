@@ -56,7 +56,10 @@ struct FixedPour {
     std::string date;
     int pour_index = 1;
     std::string lot_id;  // 省略可。あれば結果でもこの lot_id を使う(再計算の前後で湯入れの番号を変えない)
-    std::vector<std::pair<int, std::int64_t>> items;  // (order の添字, 個数)。入力の順
+    std::vector<std::pair<int, std::int64_t>> items;  // (order の添字, 個数)。入力の順。refill なら埋めた分も足す
+    // v0.4.0: true なら items は確定した部品だけ。残りの重さはエンジンが他の受注で埋める(e1::fill_refill_pours)
+    bool refill = false;
+    std::vector<std::pair<int, std::int64_t>> pinned;  // 渡された items(確定した部品)。refill でなければ items と同じ
 };
 
 struct PlanRequest {

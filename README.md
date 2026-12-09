@@ -38,7 +38,7 @@ UI (TypeScript, ブラウザ) ──アプリ API──▶ アプリ層 (Python 
 
 ## 契約
 
-[contracts/README.md](contracts/README.md) を見る。エンジン API は v0.3.0(案、再計算の固定を追加)、アプリ API は v0.3.0(案、再計算と鍵を追加)、スキーマは 0004。
+[contracts/README.md](contracts/README.md) を見る。エンジン API は v0.4.0(案、受注・部品ごとの確定を追加)、アプリ API は v0.4.0(案、受注・部品ごとの確定を追加)、スキーマは 0005。
 
 ## 手元での確認
 
