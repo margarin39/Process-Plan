@@ -84,6 +84,7 @@ export class CalendarApp {
     clear(mount);
     mount.append(this.root, this.hover, this.toastEl);
     document.addEventListener("keydown", (e) => {
+      if (!this.root.isConnected) return; // ほかの画面に切り替えた後
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
         e.preventDefault();
         void this.undo();
@@ -213,7 +214,6 @@ export class CalendarApp {
       h(
         "div",
         { class: "title" },
-        h("strong", {}, "ProcessPlanningOS"),
         this.renderPlanSelect(plan),
         plan.base_plan_id !== null &&
           h(
@@ -230,7 +230,6 @@ export class CalendarApp {
             `✔ 確定した部品 ${plan.confirmed_item_count}`,
           ),
         h("span", { class: "version" }, `版 ${plan.version}`),
-        this.api.isMock && h("span", { class: "mock-badge", title: "アプリ API の代わりにダミーデータで動いています" }, "モック表示"),
       ),
       h(
         "div",
