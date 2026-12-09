@@ -50,7 +50,7 @@ Install-Ppos 'first'
 & "$App\engine\ppos-engine.exe" version
 $h = Start-Server
 Write-Host ($h | ConvertTo-Json -Compress)
-if ($h.status -ne 'ok' -or $h.schema_version -ne '0004' -or $h.engine_version -eq 'unknown') { Fail "health: $($h | ConvertTo-Json -Compress)" }
+if ($h.status -ne 'ok' -or $h.schema_version -ne '0005' -or $h.engine_version -eq 'unknown') { Fail "health: $($h | ConvertTo-Json -Compress)" }
 $page = Invoke-WebRequest 'http://127.0.0.1:8765/' -UseBasicParsing
 if ($page.StatusCode -ne 200 -or $page.Content -notmatch 'main.js') { Fail 'UI is not served' }
 # PostgreSQL は 127.0.0.1 だけで待ち受ける
